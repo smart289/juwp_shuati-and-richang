@@ -1493,3 +1493,7 @@ body[data-route="home"] .statline{padding:6px 0!important}
 body[data-route="home"] .card.today-card{padding:8px 12px!important}
 body[data-route="home"] .home-bank{padding:8px 14px!important}
 body[data-route="home"] .cont-row{padding:10px 14px!important}
+
+/* 键盘弹出时：弹层/对话框整体上移（--kb 由 JS 写入） */
+.sheet-mask,.qlist-overlay,.qlist-sheet,.sheet{padding-bottom:var(--kb,0px)!important;box-sizing:border-box}
+textarea:focus,input:focus{scroll-margin-bottom:45vh}

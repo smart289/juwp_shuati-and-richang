@@ -1587,6 +1587,47 @@
       '<div class="qlist-grid">' + cells + '</div></div>';
   }
 
+  // 键盘弹出：补底部空间 + 把输入框顶上来 + 悬浮题干收顶部
+  function keepInputVisible(el) {
+    if (!el) return;
+    setTimeout(function () {
+      var vv = window.visualViewport;
+      var kb = vv ? Math.max(0, Math.round(window.innerHeight - vv.height)) : 0;
+      if (kb > 60) {
+        document.documentElement.style.paddingBottom = (kb + 28) + 'px';
+        if (typeof STEM_EL !== 'undefined' && STEM_EL) {
+          STEM_EL.style.top = '8px';
+          STEM_EL.style.maxHeight = '30vh';
+          STEM_EL.style.width = Math.min(STEM_EL.offsetWidth, 300) + 'px';
+        }
+      }
+      // 先按 visualViewport 算；若拿不到（App 内常见），按键盘占 42% 屏高估算
+      try {
+        var vv2 = window.visualViewport;
+        var kb2 = vv2 ? Math.max(0, window.innerHeight - vv2.height) : 0;
+        if (kb2 < 80) kb2 = Math.round(window.innerHeight * 0.42);
+        var visibleBottom = window.innerHeight - kb2;
+        var r = el.getBoundingClientRect();
+        var delta = Math.round(r.bottom - (visibleBottom - 90));
+        if (delta > 0) window.scrollBy(0, delta);
+      } catch (e) { }
+    }, 320);
+  }
+  function dropKbPadding() { document.documentElement.style.paddingBottom = ''; }
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', function () {
+      var a = document.activeElement;
+      var kb3 = vv ? Math.max(0, Math.round(window.innerHeight - vv.height)) : 0;
+      document.documentElement.style.setProperty('--kb', kb3 + 'px');
+      if (a && (a.tagName === 'TEXTAREA' || a.tagName === 'INPUT')) keepInputVisible(a);
+      else if (kb3 < 80) dropKbPadding();
+    });
+  }
+  document.addEventListener('blur', function (e) {
+    var t = e.target;
+    if (t && (t.tagName === 'TEXTAREA' || t.tagName === 'INPUT')) setTimeout(dropKbPadding, 80);
+  }, true);
+
   function drawQuestion() {
     var s = SESSION;
     if (!s) return go('#/');
@@ -1818,6 +1859,12 @@
       el.addEventListener('click', function () { s.idx = Number(el.getAttribute('data-jump')); persistPos(s); drawQuestion(); });
     });
     bindGo();
+    // 所有输入框获得焦点都滚动到键盘上方
+    Array.prototype.forEach.call(document.querySelectorAll('.blank-input, textarea, input[type="text"], input[type="number"]'), function (elK) {
+      if (elK.dataset.kb2) return;
+      elK.dataset.kb2 = '1';
+      elK.addEventListener('focus', function () { keepInputVisible(elK); });
+    });
     Array.prototype.forEach.call(document.querySelectorAll('[data-rec]'), function (el) {
       el.addEventListener('click', function () { go('#/examrec?i=' + el.getAttribute('data-rec')); });
     });
