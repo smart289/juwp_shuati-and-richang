@@ -1617,7 +1617,8 @@
   if (window.visualViewport) {
     window.visualViewport.addEventListener('resize', function () {
       var a = document.activeElement;
-      var kb3 = vv ? Math.max(0, Math.round(window.innerHeight - vv.height)) : 0;
+      var vvx = window.visualViewport;
+      var kb3 = vvx ? Math.max(0, Math.round(window.innerHeight - vvx.height)) : 0;
       document.documentElement.style.setProperty('--kb', kb3 + 'px');
       if (a && (a.tagName === 'TEXTAREA' || a.tagName === 'INPUT')) keepInputVisible(a);
       else if (kb3 < 80) dropKbPadding();
