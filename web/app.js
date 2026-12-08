@@ -56,6 +56,22 @@
   }
 
 
+  /* ---------- 顶部安全区：浏览器沉浸式/独立窗口下避开状态栏 ---------- */
+  function syncTopInset() {
+    try {
+      var el = document.documentElement;
+      if (el.dataset && el.dataset.env === 'app') return;   // App 内由 Kotlin 注入真实值
+      var standalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+                       window.navigator.standalone === true;
+      var immersive = window.innerHeight >= (screen.height - 4);   // 浏览器把工具栏收起
+      var top = standalone ? 44 : (immersive ? 32 : 0);
+      el.style.setProperty('--app-top', top + 'px');
+    } catch (e) { }
+  }
+  syncTopInset();
+  window.addEventListener('resize', syncTopInset);
+  window.addEventListener('orientationchange', syncTopInset);
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', syncTopInset);
   /* ---------------- 存储 ---------------- */
   var LS_KEY = 'cps.shuati.v1';
   var ST = loadStore();
