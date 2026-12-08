@@ -1,0 +1,92 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>reg</title>
+<style>html,body{margin:0}iframe{width:390px;height:844px;border:0}</style></head><body>
+<div id="out" style="font:11px monospace;white-space:pre-wrap">…</div>
+<script>
+  var R = [], ERR = [], win, d;
+  function ok(n, c, e) { R.push((c ? 'PASS ' : 'FAIL ') + n + (e !== undefined ? ' [' + e + ']' : '')); }
+  function w(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  function q(s) { return d.querySelector(s); }
+  function qa(s) { return Array.prototype.slice.call(d.querySelectorAll(s)); }
+  var f = document.createElement('iframe'); document.body.appendChild(f);
+  async function go(h, ms) { win.location.hash = h; await w(ms || 900); d = win.document; }
+  (async function () {
+    localStorage.clear();
+    f.src = '/index.html#/tab/home';
+    await w(3000);
+    win = f.contentWindow; d = win.document;
+    win.onerror = function (m) { ERR.push(String(m)); };
+
+    ok('首页标题是日期', /^\d{4}-\d{2}-\d{2}/.test((q('.home-date') || {}).textContent || ''), (q('.home-date') || {}).textContent);
+    ok('首页一屏不滚', d.body.scrollHeight <= 844 + 4, d.body.scrollHeight);
+
+    // 题库切换
+    await go('#/tab/banks');
+    var first = qa('[data-pick]')[0];
+    ok('题库有 4 行', qa('[data-pick]').length === 4, qa('[data-pick]').length);
+    var key0 = first.getAttribute('data-pick');
+    first.click(); await w(1500);
+    ok('切库后跳练习页', /#\/tab\/practice/.test(win.location.hash), win.location.hash);
+    ok('切库后 current 变了', JSON.parse(win.localStorage.getItem('cps.shuati.v1')).current === key0, key0);
+
+    // 填空多空
+    await go('#/practice?key=python&mode=type&tp=fill&at=1', 1600);
+    ok('填空有多空框', qa('.blank-input').length >= 1, qa('.blank-input').length);
+    ok('多空有标签', qa('.blank-label').length >= 1, qa('.blank-label').length);
+
+    // 答题进错题
+    await go('#/practice?key=python&mode=seq&at=1', 1600);
+    var opt = q('.opt');
+    if (opt) { opt.click(); await w(500); }
+    var submit = q('#submitBtn');
+    if (submit) { submit.click(); await w(900); }
+    var st1 = JSON.parse(win.localStorage.getItem('cps.shuati.v1'));
+    ok('已产生进度', (st1.progress.python || {}).n >= 1, JSON.stringify((st1.progress.python || {}).n));
+
+    // 解析收起
+    var exp = q('#expBtn');
+    if (exp) {
+      var before = (q('.rexp') || {}).textContent || '';
+      exp.click(); await w(600);
+      var after = (q('.rexp') || {}).textContent || '';
+      ok('解析可收起', before !== after || after === '', (before ? '有' : '无') + '→' + (after ? '有' : '无'));
+    } else ok('解析按钮存在', false);
+
+    // 记录页有返回
+    await go('#/tab/records', 1200);
+    ok('记录页有返回箭头', !!q('.appbar.compact [data-go]'), !!q('.appbar.compact'));
+
+    // 考试链
+    await go('#/exam/python', 1600);
+    ok('考试须知有主按钮', !!q('#randPaper'), !!q('#randPaper'));
+    q('#randPaper').click(); await w(1400);
+    ok('进入考试', /#\/examrun/.test(win.location.hash), win.location.hash);
+    var o1 = q('.opt'); if (o1) { o1.click(); await w(400); }
+    var sb = q('#submitBtn'); if (sb) { sb.click(); await w(500); }
+    var yes = q('#cfYes'); if (yes) { yes.click(); await w(1200); }
+    ok('出成绩页', /#\/examresult/.test(win.location.hash) && !!q('.result-score'), win.location.hash);
+    var gr = q('#goReview'); if (gr) { gr.click(); await w(1200); }
+    ok('复盘页可进', /#\/examreview/.test(win.location.hash), win.location.hash);
+
+    // 搜索
+    await go('#/search?key=python&q=turtle', 1500);
+    ok('搜索有结果', qa('.hit').length > 0, qa('.hit').length);
+
+    // 夜间底栏
+    await go('#/tab/me', 1000);
+    var night = q('#nightBtn');
+    if (night) { night.click(); await w(700); }
+    var dark = d.documentElement.getAttribute('data-theme') === 'dark';
+    var tabBg = win.getComputedStyle(q('.tabbar')).backgroundColor;
+    ok('夜间生效', dark, d.documentElement.getAttribute('data-theme'));
+    ok('夜间底栏不是白色', dark && !/255,\s*255,\s*255/.test(tabBg), tabBg);
+
+    // CSV
+    await go('#/wrong?key=python', 1300);
+    ok('错题页有导出', !!q('#expBtn'), !!q('#expBtn'));
+
+    ok('无 JS 异常', ERR.length === 0, ERR.slice(0, 2).join(';'));
+    document.getElementById('out').textContent = R.join('\n');
+    document.title = 'reg-done';
+  })();
+</script></body></html>

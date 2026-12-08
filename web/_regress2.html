@@ -1,0 +1,57 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>reg2</title>
+<style>html,body{margin:0}iframe{width:390px;height:844px;border:0}</style></head><body>
+<div id="out" style="font:11px monospace;white-space:pre-wrap">…</div>
+<script>
+  var R = [], ERR = [], win, d;
+  function ok(n, c, e) { R.push((c ? 'PASS ' : 'FAIL ') + n + (e !== undefined ? ' [' + e + ']' : '')); }
+  function w(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  function q(s) { return d.querySelector(s); }
+  function qa(s) { return Array.prototype.slice.call(d.querySelectorAll(s)); }
+  var f = document.createElement('iframe'); document.body.appendChild(f);
+  async function go(h, ms) { win.location.hash = h; await w(ms || 900); d = win.document; }
+  (async function () {
+    localStorage.clear();
+    f.src = '/index.html#/tab/home';
+    await w(3000);
+    win = f.contentWindow; d = win.document;
+    win.onerror = function (m) { ERR.push(String(m)); };
+
+    // 须知页
+    await go('#/exam/python', 1600);
+    ok('须知页新版 hero', !!q('.ex-hero'), !!q('.ex-hero'));
+    ok('须知页主按钮', !!q('#randPaper'), !!q('#randPaper'));
+    ok('须知页指定套卷', !!q('#pickPaper'), !!q('#pickPaper'));
+    ok('须知页套卷格子', qa('[data-paper]').length > 0, qa('[data-paper]').length);
+    ok('指定套号默认隐藏', !q('#paperNo'), !!q('#paperNo'));
+
+    // 操作题
+    await go('#/practice?key=python&mode=type&tp=operation&at=1', 2000);
+    ok('操作题源码内填空', qa('.code-blank').length > 0, qa('.code-blank').length);
+    ok('操作题判分按钮', !!q('#judgeSrc'), !!q('#judgeSrc'));
+    ok('操作题重置按钮', !!q('#resetSrc'), !!q('#resetSrc'));
+
+    // 多空
+    await go('#/practice?key=python&mode=type&tp=fill&at=1', 1600);
+    ok('多空标签', qa('.blank-label').length >= 1, qa('.blank-label').length);
+
+    // 我的：重置行
+    await go('#/tab/me', 1200);
+    ok('重置当前题库入口', !!q('#resetBankRow'), !!q('#resetBankRow'));
+
+    // 搜索返回
+    await go('#/search?key=python&q=turtle', 1500);
+    ok('搜索页返回按钮', !!q('#topBack'), !!q('#topBack'));
+    q('#topBack').click(); await w(900);
+    ok('搜索返回可用', /#\/tab\//.test(win.location.hash), win.location.hash);
+
+    // 夜间
+    await go('#/tab/me', 900);
+    var nb = q('#nightBtn'); if (nb) { nb.click(); await w(600); }
+    ok('夜间生效', d.documentElement.getAttribute('data-theme') === 'dark', d.documentElement.getAttribute('data-theme'));
+
+    ok('无 JS 异常', ERR.length === 0, ERR.slice(0, 2).join(';'));
+    document.getElementById('out').textContent = R.join('\n');
+    document.title = 'done';
+  })();
+</script></body></html>

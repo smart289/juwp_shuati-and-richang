@@ -1,0 +1,18 @@
+<!doctype html><meta charset="utf-8"><title>m</title>
+<style>html,body{margin:0}iframe{width:390px;height:844px;border:0}</style>
+<iframe id="f" src="/index.html#/tab/home"></iframe>
+<script>
+  var f = document.getElementById('f');
+  f.onload = function () {
+    setTimeout(function () {
+      try {
+        var d = f.contentDocument, w = f.contentWindow;
+        var app = d.getElementById('app');
+        var tab = d.querySelector('.tabbar');
+        document.title = 'scroll=' + Math.round(d.documentElement.scrollHeight) +
+          ';app=' + Math.round(app.getBoundingClientRect().height) +
+          ';tabbar=' + (tab ? Math.round(tab.getBoundingClientRect().height) : -1);
+      } catch (e) { document.title = 'ERR ' + e.message; }
+    }, 2500);
+  };
+</script>
