@@ -1,0 +1,131 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>filltest2</title>
+<style>html,body{margin:0}iframe{width:390px;height:844px;border:0}</style></head><body>
+<div id="out" style="font:11px monospace;white-space:pre-wrap">…</div>
+<script>
+  var R = [], ERR = [];
+  var BANKS = {};
+</script>
+<script>
+  (function () {
+    // 重新捕获数据：app.js 未加载时 __BANK_PACK__ 是我们自己的函数
+    var oldPack = window.__BANK_PACK__;
+    // 直接用 XHR 读取题库并解析更可靠
+    function loadBank(k) {
+      return new Promise(function (resolve) {
+        var x = new XMLHttpRequest();
+        x.open('GET', '/data/bank-' + k + '.js', true);
+        x.onload = function () {
+          var tmp = {};
+          var keep = window.__BANK_PACK__;
+          window.__BANK_PACK__ = function (key, bank) { tmp[key] = bank; };
+          try { (0, eval)(x.responseText); } catch (e) { R.push('LOADERR ' + e.message); }
+          window.__BANK_PACK__ = keep;
+          resolve(tmp[k]);
+        };
+        x.send();
+      });
+    }
+
+    function ok(n, c, e) { R.push((c ? 'PASS ' : 'FAIL ') + n + (e !== undefined && e !== '' ? ' [' + e + ']' : '')); }
+    function w(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+
+    // 与 app.js 相同的空位数规则（测试侧独立实现，避免互相掩盖）
+    function blankCount(q) {
+      var stem = String(q.stem || ''), ans = String(q.answer || '');
+      var nums = stem.match(/_{2,}\s*(\d+)\s*_{1,}/g);
+      if (nums && nums.length) {
+        var set = {};
+        nums.forEach(function (m) { set[String(m).replace(/[^0-9]/g, '')] = 1; });
+        var piped = ans.split(/[|｜]/).filter(function (x) { return x.trim(); }).length;
+        return Math.max(Object.keys(set).length, piped);
+      }
+      var pipe = ans.split(/[|｜]/).filter(function (x) { return x.trim(); });
+      if (pipe.length > 1) return pipe.length;
+      var semi = ans.split(/[;；]/).filter(function (x) { return x.trim(); });
+      if (semi.length > 1) {
+        var marks = 0;
+        var re = /(^|[^A-Za-z0-9_])_{2,}(?![A-Za-z0-9_])/g, mm;
+        while ((mm = re.exec(stem))) marks++;
+        marks += (stem.match(/（\s*）/g) || []).length;
+        if (marks >= semi.length) return semi.length;
+      }
+      return 1;
+    }
+
+    var frame = null;
+    async function openCase(bankKey, at) {
+      if (frame && frame.parentNode) frame.parentNode.removeChild(frame);
+      frame = document.createElement('iframe');
+      document.body.appendChild(frame);
+      frame.src = '/index.html#/practice?key=' + bankKey + '&mode=type&tp=fill&at=' + at;
+      await w(2200);
+      return frame.contentWindow;
+    }
+
+    async function caseRun(label, bankKey, at, mode) {
+      var win = await openCase(bankKey, at);
+      var d = win.document;
+      var q = BANKS[bankKey].questions.filter(function (x) { return x.type === 'fill'; })[at - 1];
+      var boxes = Array.prototype.slice.call(d.querySelectorAll('.blank-input'));
+      var n = blankCount(q);
+      ok(label + ' 空位数=' + n, boxes.length === n, boxes.length);
+      R.push('INFO ' + label + ' vals=' + JSON.stringify(boxes.map(function(b){return b.value;})) + ' fb=' + !!d.querySelector('.feedback') + ' submit=' + !!d.querySelector('#submitBtn'));
+
+      // 空提交
+      var sb0 = d.querySelector('#submitBtn');
+      if (sb0) { sb0.click(); await w(350); }
+      var toastTxt = (d.getElementById('toast') || {}).textContent || '';
+      ok(label + ' 空提交有提示', /填写/.test(toastTxt), toastTxt);
+
+      // 正确答案拆分
+      var ans = String(q.answer);
+      var parts;
+      if (n > 1) parts = ans.split(/[|｜;；]/).map(function (x) { return x.trim(); });
+      else parts = [ans.split(/[|｜;；]/).map(function (x) { return x.trim(); })[0]];
+
+      if (mode === 'wrong') {
+        boxes.forEach(function (b, i) { b.value = '错误答案' + (i + 1); b.dispatchEvent(new win.Event('input', { bubbles: true })); });
+      } else if (mode === 'alt') {
+        var alt = ans.split(/[;；|｜]/).map(function (x) { return x.trim(); }).filter(Boolean);
+        boxes[0].value = alt[alt.length - 1];
+        boxes[0].dispatchEvent(new win.Event('input', { bubbles: true }));
+        parts = [boxes[0].value];
+      } else {
+        boxes.forEach(function (b, i) { b.value = parts[i]; b.dispatchEvent(new win.Event('input', { bubbles: true })); });
+      }
+      await w(150);
+      var sb = d.querySelector('#submitBtn');
+      ok(label + ' 提交按钮存在', !!sb);
+      if (sb) { sb.click(); await w(600); }
+      var fb = d.querySelector('.feedback');
+      var title = (d.querySelector('.fb-title') || {}).textContent || '';
+      ok(label + ' 提交后有判分结果', !!fb, fb ? fb.className : '(无)');
+      if (mode === 'wrong') ok(label + ' 错误答案判错', /回答错误/.test(title), title);
+      else ok(label + ' 正确答案判对', /回答正确/.test(title), title);
+      ok(label + ' 提交后按钮消失', !d.querySelector('#submitBtn'));
+    }
+
+    (async function () {
+      BANKS.python = await loadBank('python');
+      BANKS.ai = await loadBank('ai');
+      R.push('INFO python fill=' + BANKS.python.questions.filter(function (q) { return q.type === 'fill'; }).length);
+      await caseRun('py单空(at=1)', 'python', 1, 'correct');
+      await caseRun('py单空(at=7 id52)', 'python', 7, 'correct');
+      await caseRun('py双空(id49)', 'python', 4, 'correct');
+      await caseRun('py双空(id50)', 'python', 5, 'correct');
+      await caseRun('py双空无编号(id570)', 'python', 73, 'correct');
+      await caseRun('py双空判错(id49)', 'python', 4, 'wrong');
+      await caseRun('py双空少编号(id300)', 'python', 39, 'correct');
+      await caseRun('py双空少编号(id1596)', 'python', 242, 'correct');
+      await caseRun('py双空少编号(id1739)', 'python', 264, 'correct');
+      await caseRun('ai备选答案(id554)', 'ai', 50, 'alt');
+      await caseRun('ai双空(id201)', 'ai', 18, 'correct');
+      await caseRun('ai三空(id1177)', 'ai', 120, 'correct');
+      ok('无 JS 异常', ERR.length === 0, ERR.slice(0, 2).join(';'));
+      document.getElementById('out').textContent = R.join('\n');
+      document.title = 'done';
+    })();
+  })();
+</script>
+</body></html>

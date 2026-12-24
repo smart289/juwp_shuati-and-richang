@@ -491,20 +491,46 @@
   }
 
   /* ---------------- 判分 ---------------- */
+  // 填空题空位数：编号空 / 管道分隔答案 / 分号多空（与题干空数匹配时）
+  function fillBlankCount(q) {
+    var stem = String(q.stem || ''), ans = String(q.answer || '');
+    var nums = stem.match(/_{2,}\s*(\d+)\s*_{1,}/g);
+    if (nums && nums.length) {
+      var set = {};
+      nums.forEach(function (m) { var d = String(m).replace(/[^0-9]/g, ''); set[d] = 1; });
+      var numbered = Object.keys(set).length;
+      // 个别题的编号标记少了下划线，但答案用竖线分隔多个空：以多为准
+      var piped = ans.split(/[|｜]/).filter(function (x) { return String(x).trim(); }).length;
+      return Math.max(1, Math.min(6, Math.max(numbered, piped)));
+    }
+    var pipe = ans.split(/[|｜]/).filter(function (x) { return String(x).trim(); });
+    if (pipe.length > 1) return Math.max(1, Math.min(6, pipe.length));
+    var semi = ans.split(/[;；]/).filter(function (x) { return String(x).trim(); });
+    if (semi.length > 1) {
+      var marks = 0;
+      var re = /(^|[^A-Za-z0-9_])_{2,}(?![A-Za-z0-9_])/g, mm;
+      while ((mm = re.exec(stem))) marks++;
+      marks += (stem.match(/（\s*）/g) || []).length;
+      if (marks >= semi.length) return Math.max(1, Math.min(6, semi.length));
+    }
+    return 1;
+  }
+
   function judge(q, picked) {
     var ans = String(q.answer || '').trim();
     if (q.type === 'single' || q.type === 'judge') return String(picked || '').trim() === ans;
     if (q.type === 'fill') {
-      var a = norm(ans), b = norm(picked);
-      if (!b) return false;
-      if (a === b) return true;
-      // 多空题：允许分号/逗号分隔的每段都匹配
-      var parts = String(ans).split(/[;；]/).map(norm).filter(Boolean);
-      if (parts.length > 1) {
-        var got = String(picked).split(/[;；]/).map(norm).filter(Boolean);
-        return parts.length === got.length && parts.every(function (p, i) { return p === got[i]; });
+      var want = String(ans).split(/[|｜;；]/).map(norm).filter(Boolean);
+      var got = String(picked || '').split(/[;；|｜]/).map(norm).filter(Boolean);
+      if (!got.length) return false;
+      var n = fillBlankCount(q);
+      if (n <= 1) {
+        // 单空：分号/竖线可能是“任一答案都算对”的备选
+        if (norm(ans) === norm(picked)) return true;
+        return want.indexOf(got[0]) >= 0 || want.indexOf(norm(picked)) >= 0;
       }
-      return false;
+      if (got.length !== n || want.length !== n) return norm(ans) === norm(picked);
+      return want.every(function (w, i) { return w === got[i]; });
     }
     return false; // operation 只能自评
   }
@@ -1653,14 +1679,7 @@
       }).join('');
     } else {
       if (q.type === 'fill') {
-        var blanksN = (function () {
-          var m = String(q.stem || '').match(/_{2,}\s*\d+\s*_{2,}|__\d+__/g);
-          if (m && m.length) return m.length;
-          var parts = String(q.answer || '').split(/[;；]/).filter(function (x) { return String(x).trim(); });
-          if (parts.length > 1) return parts.length;
-          var mm = String(q.answer || '').match(/空\s*\d+/g);
-          return mm ? mm.length : 1;
-        })();
+        var blanksN = fillBlankCount(q);
         blanksN = Math.max(1, Math.min(6, blanksN));
         var vals = String(picked || '').split(/[;；]/);
         var one = '';
@@ -1778,6 +1797,16 @@
       });
     });
 
+    // 填空：把每个空拼起来存回 s.picked，提交答案时才拿得到
+    Array.prototype.forEach.call(document.querySelectorAll('.blank-input'), function (elB) {
+      elB.addEventListener('input', function () {
+        var arr = [];
+        Array.prototype.forEach.call(document.querySelectorAll('.blank-input'), function (x) {
+          arr.push(String(x.value || '').trim());
+        });
+        s.picked[q.id] = arr.some(function (x) { return x; }) ? arr.join('；') : '';
+      });
+    });
     if (meta && meta.tpl) window.__OP_TPL = meta.tpl;
     Array.prototype.forEach.call(document.querySelectorAll('.code-blank'), function (el3) {
       el3.addEventListener('input', function () {
@@ -1876,11 +1905,19 @@
     var s = SESSION;
     var q = byId(BANK_MAP[s.key], s.list[s.idx]);
     if (s.judged[q.id]) return;
+    var blanks = document.querySelectorAll('.blank-input');
     var input = document.getElementById('fillInput');
-    if (input) s.picked[q.id] = input.value;
+    if (blanks.length) {
+      var arr = [];
+      Array.prototype.forEach.call(blanks, function (x) { arr.push(String(x.value || '').trim()); });
+      s.picked[q.id] = arr.some(function (x) { return x; }) ? arr.join('；') : '';
+      Array.prototype.forEach.call(blanks, function (x) { if (x.blur) x.blur(); });
+    } else if (input) {
+      s.picked[q.id] = input.value;
+      if (input.blur) input.blur();
+    }
     var picked = s.picked[q.id] || '';
-    if (input && input.blur) input.blur();
-    if (!String(picked).trim()) return;
+    if (!String(picked).trim()) { toast('请先填写答案'); return; }
     var ok = judge(q, picked);
     s.judged[q.id] = true;
     s.answered++;
@@ -2093,7 +2130,18 @@
       return '<div class="' + cls + '" data-pick="' + k + '"><div class="k">' + k + '</div><div class="t">' +
         esc(q.options[k]) + '</div></div>';
     }).join('');
-    if (!objective) {
+    if (q.type === 'fill') {
+      var kn = fillBlankCount(q);
+      var kvals = String(picked || '').split(/[;；]/);
+      var kone = '';
+      for (var ki = 0; ki < kn; ki++) {
+        kone += '<div class="blank-row"><div class="blank-label">第 ' + (ki + 1) + ' 空</div>' +
+          '<textarea class="blank-input" data-exam-blank="' + ki + '" rows="2" autocomplete="off" ' +
+          'placeholder="请输入第 ' + (ki + 1) + ' 空答案">' + esc(kvals[ki] || '') + '</textarea></div>';
+      }
+      opts = '<div class="op-h2"><b>你的作答</b></div>' +
+        '<div class="blank-list" data-blank-count="' + kn + '">' + kone + '</div>';
+    } else if (!objective) {
       var opMeta = null;
       if (q.type === 'operation') {
         var opAll = ensureOpSrc(EXAM.key, function () { render(); });
@@ -2219,9 +2267,24 @@
       });
     });
     var input = document.getElementById('fillInput');
+    var eblanks = document.querySelectorAll('.blank-input');
+    Array.prototype.forEach.call(eblanks, function (eb) {
+      eb.addEventListener('input', function () {
+        var arr = [];
+        Array.prototype.forEach.call(eblanks, function (x) { arr.push(String(x.value || '').trim()); });
+        EXAM.answers[EXAM.idx] = arr.some(function (x) { return x; }) ? arr.join('；') : '';
+      });
+      eb.addEventListener('focus', function () { keepInputVisible(eb); });
+    });
+    function saveInput() {
+      if (eblanks.length) {
+        var arr = [];
+        Array.prototype.forEach.call(eblanks, function (x) { arr.push(String(x.value || '').trim()); });
+        EXAM.answers[EXAM.idx] = arr.some(function (x) { return x; }) ? arr.join('；') : '';
+      } else if (input) EXAM.answers[EXAM.idx] = input.value;
+    }
     if (input) input.addEventListener('input', function () { EXAM.answers[EXAM.idx] = input.value; });
 
-    function saveInput() { if (input) EXAM.answers[EXAM.idx] = input.value; }
     $('#prevBtn').addEventListener('click', function () { saveInput(); EXAM.idx = Math.max(0, EXAM.idx - 1); EXAM.showAnswer = false; render(); });
     $('#nextBtn').addEventListener('click', function () { saveInput(); if (EXAM.idx + 1 >= EXAM.slots.length) return; EXAM.idx++; EXAM.showAnswer = false; render(); });
     $('#cardBtn').addEventListener('click', function () { saveInput(); openExamCard(); });

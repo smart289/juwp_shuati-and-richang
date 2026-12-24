@@ -1,0 +1,19 @@
+<!doctype html><meta charset="utf-8"><title>one</title>
+<style>html,body{margin:0}iframe{width:390px;height:844px;border:0}</style>
+<iframe id="f" src="/index.html#/practice?key=python&mode=type&tp=fill&at=4"></iframe>
+<script>
+  setTimeout(function () {
+    var f = document.getElementById('f'), d = f.contentDocument;
+    var info = {
+      feedback: !!d.querySelector('.feedback'),
+      fbText: (d.querySelector('.fb-title') || {}).textContent || '',
+      submit: !!d.querySelector('#submitBtn'),
+      boxes: d.querySelectorAll('.blank-input').length,
+      labels: Array.prototype.map.call(d.querySelectorAll('.blank-label'), function (x) { return x.textContent; }),
+      qname: (d.querySelector('.qname') || {}).textContent || '',
+      qmeta: (d.querySelector('.qmeta') || {}).textContent || '',
+      pickedVals: Array.prototype.map.call(d.querySelectorAll('.blank-input'), function (x) { return x.value; })
+    };
+    document.title = JSON.stringify(info);
+  }, 3000);
+</script>

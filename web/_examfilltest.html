@@ -1,0 +1,100 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>examfilltest</title>
+<style>html,body{margin:0}iframe{width:390px;height:844px;border:0}</style></head><body>
+<div id="out" style="font:11px monospace;white-space:pre-wrap">…</div>
+<script>
+  var R = [], ERR = [], BANK = null;
+  function ok(n, c, e) { R.push((c ? 'PASS ' : 'FAIL ') + n + (e !== undefined && e !== '' ? ' [' + e + ']' : '')); }
+  function w(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  function loadBank(k) {
+    return new Promise(function (resolve) {
+      var x = new XMLHttpRequest();
+      x.open('GET', '/data/bank-' + k + '.js', true);
+      x.onload = function () {
+        var tmp = {};
+        window.__BANK_PACK__ = function (key, bank) { tmp[key] = bank; };
+        try { (0, eval)(x.responseText); } catch (e) { R.push('LOADERR ' + e.message); }
+        resolve(tmp[k]);
+      };
+      x.send();
+    });
+  }
+  function blankCount(q) {
+    var stem = String(q.stem || ''), ans = String(q.answer || '');
+    var nums = stem.match(/_{2,}\s*(\d+)\s*_{1,}/g);
+    if (nums && nums.length) {
+      var set = {}; nums.forEach(function (m) { set[String(m).replace(/[^0-9]/g, '')] = 1; });
+      return Object.keys(set).length;
+    }
+    var pipe = ans.split(/[|｜]/).filter(function (x) { return x.trim(); });
+    if (pipe.length > 1) return pipe.length;
+    var semi = ans.split(/[;；]/).filter(function (x) { return x.trim(); });
+    if (semi.length > 1) {
+      var marks = 0, re = /(^|[^A-Za-z0-9_])_{2,}(?![A-Za-z0-9_])/g, mm;
+      while ((mm = re.exec(stem))) marks++;
+      marks += (stem.match(/（\s*）/g) || []).length;
+      if (marks >= semi.length) return semi.length;
+    }
+    return 1;
+  }
+  (async function () {
+    BANK = await loadBank('python');
+    var f = document.createElement('iframe'); document.body.appendChild(f);
+    f.src = '/index.html#/exam/python';
+    await w(2500);
+    var win = f.contentWindow, d = win.document;
+    win.onerror = function (m) { ERR.push(String(m)); };
+    ok('考试须知页有随机抽卷', !!d.querySelector('#randPaper'));
+    d.querySelector('#randPaper').click();
+    await w(1800); d = win.document;
+    ok('进入考场', /#\/examrun/.test(win.location.hash), win.location.hash);
+
+    var found = false, blanks0 = 0;
+    for (var step = 0; step < 55 && !found; step++) {
+      d = win.document;
+      var boxes = d.querySelectorAll('.blank-input');
+      if (boxes.length) { found = true; blanks0 = boxes.length; break; }
+      var next = d.querySelector('#nextBtn');
+      if (!next) break;
+      next.click(); await w(150);
+    }
+    ok('考试里出现填空多空框', found, blanks0);
+    if (found) {
+      d = win.document;
+      var stemText = (d.querySelector('.stem') || {}).textContent || '';
+      var q = BANK.questions.filter(function (x) { return x.stem === stemText && x.type === 'fill'; })[0];
+      ok('能用题干定位到填空题', !!q, q ? q.id : '(未匹配)');
+      var need = q ? blankCount(q) : blanks0;
+      ok('考试填空框数正确', d.querySelectorAll('.blank-input').length === need, d.querySelectorAll('.blank-input').length + ' vs ' + need);
+      ok('考试填空不再用单框', !d.querySelector('#fillInput'));
+      if (q) {
+        var parts = need > 1 ? String(q.answer).split(/[|｜;；]/).map(function (x) { return x.trim(); }) : [String(q.answer).split(/[|｜;；]/).map(function (x) { return x.trim(); })[0]];
+        var boxesNow = d.querySelectorAll('.blank-input');
+        Array.prototype.forEach.call(boxesNow, function (b, i) {
+          b.value = parts[i] || '';
+          b.dispatchEvent(new win.Event('input', { bubbles: true }));
+        });
+        await w(300);
+        d.querySelector('#nextBtn').click(); await w(400); d = win.document;
+        d.querySelector('#prevBtn').click(); await w(400); d = win.document;
+        var vals = Array.prototype.map.call(d.querySelectorAll('.blank-input'), function (x) { return x.value; });
+        ok('切题再回来填空答案保留', JSON.stringify(vals) === JSON.stringify(parts.slice(0, need)), JSON.stringify(vals));
+        var info = (d.querySelector('.infobar') || {}).textContent || '';
+        ok('填空作答计入已答', /已答 [1-9]/.test(info), info.replace(/\s+/g, ' '));
+      }
+    }
+    // 交卷并看成绩
+    d = win.document;
+    var sb = d.querySelector('#submitBtn');
+    if (sb) { sb.click(); await w(500); }
+    var yes = win.document.querySelector('#cfYes');
+    if (yes) { yes.click(); await w(1200); }
+    d = win.document;
+    ok('交卷后进入成绩页', /#\/examresult/.test(win.location.hash), win.location.hash);
+    ok('成绩页有分数', !!d.querySelector('.result-score'), (d.querySelector('.result-score') || {}).textContent || '');
+
+    ok('无 JS 异常', ERR.length === 0, ERR.slice(0, 2).join(';'));
+    document.getElementById('out').textContent = R.join('\n');
+    document.title = 'done';
+  })();
+</script></body></html>
