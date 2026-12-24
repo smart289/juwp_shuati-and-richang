@@ -1,17 +1,17 @@
 {
-    "notes":  "更新页改为页面内卡片风格（进度条、下载源选择）；操作题整行下划线 / “此处可多行” 改为多行输入；继续支持 GitHub / 国内镜像（jsDelivr）更新。",
-    "versionName":  "1.0.3",
+    "notes":  "同步 2026-12-23 最新题库：Python 127 题、C 语言 156 题、AI 1845 题有变化（含补全解析、修正答案和题干）；操作题源码 1 题更新。题量 8198 不变。",
+    "versionName":  "1.0.4",
     "sources":  [
                     {
                         "name":  "GitHub",
-                        "url":  "https://smart289.github.io/juwp_shuati-and-richang/apk/shuati-standalone-1.0.3.apk"
+                        "url":  "https://smart289.github.io/juwp_shuati-and-richang/apk/shuati-standalone-1.0.4.apk"
                     },
                     {
                         "name":  "国内镜像",
-                        "url":  "https://cdn.jsdelivr.net/gh/smart289/juwp_shuati-and-richang@main/apk/shuati-standalone-1.0.3.apk"
+                        "url":  "https://cdn.jsdelivr.net/gh/smart289/juwp_shuati-and-richang@main/apk/shuati-standalone-1.0.4.apk"
                     }
                 ],
-    "sha256":  "817d5173e635866a88ffee30ae7819e099c0a2ba29c9f007d3a2abe7fe26fb5a",
-    "versionCode":  4,
-    "size":  11997401
+    "sha256":  "18b187e6ca9215d8fdd0d89ce378f686df1489091ad0c9793363873fb323c8d8",
+    "versionCode":  5,
+    "size":  14775498
 }
