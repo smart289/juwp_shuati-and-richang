@@ -1353,6 +1353,7 @@ body[data-route="home"] .cont-row{margin-bottom:10px!important}
 .code-blank{font-family:inherit;font-size:12.5px;height:26px;padding:0 8px;border:1px solid var(--primary);
   border-radius:6px;background:var(--surface);color:var(--text);vertical-align:middle}
 .code-blank:focus{outline:none;box-shadow:0 0 0 2px var(--primary-soft)}
+.code-blank-multi{display:block;width:100%;height:auto;min-height:64px;line-height:1.55;padding:6px 8px;margin:2px 0;resize:vertical;white-space:pre-wrap}
 .code-tip{font-size:11.5px;color:var(--muted);margin-top:8px}
 
 /* 返回按钮：不要方框 */

@@ -1,0 +1,31 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>opvarianttest</title>
+<style>html,body{margin:0}iframe{width:390px;height:844px;border:0}</style></head><body>
+<div id="out" style="font:11px monospace;white-space:pre-wrap">…</div>
+<script>
+  var R = [];
+  function show() { document.getElementById('out').textContent = R.join('\n'); document.title = 'done'; }
+  function w(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  var cases = [
+    { at: 2, id: 142, expect: 1, multi: true },
+    { at: 23, id: 769, expect: 5, multi: false },
+    { at: 30, id: 1007, expect: 1, multi: true },
+    { at: 34, id: 1143, expect: 5, multi: false },
+    { at: 54, id: 1604, expect: 1, multi: true }
+  ];
+  (async function () {
+    for (var c = 0; c < cases.length; c++) {
+      localStorage.clear();
+      var cs = cases[c];
+      var f = document.createElement('iframe'); document.body.appendChild(f);
+      f.src = '/index.html#/practice?key=python&mode=type&tp=operation&at=' + cs.at;
+      var d;
+      for (var i = 0; i < 300; i++) { await w(100); d = f.contentDocument; if (d && d.querySelector('.code-blank')) break; }
+      var boxes = d ? d.querySelectorAll('.code-blank') : [];
+      var multi = d ? d.querySelectorAll('.code-blank-multi') : [];
+      R.push((boxes.length === cs.expect ? 'PASS ' : 'FAIL ') + 'id' + cs.id + ' 空框=' + boxes.length + ' 期望=' + cs.expect + ' 多行=' + multi.length + (cs.multi ? ('（需要多行:' + (multi.length > 0) + '）') : ''));
+      if (f.parentNode) f.parentNode.removeChild(f);
+    }
+    show();
+  })();
+</script></body></html>

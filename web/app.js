@@ -295,6 +295,11 @@
     document.addEventListener('touchend', endDrag);
   }
 
+  // 操作题里“空”的写法很多：______、______(1)______、__(1)__、__1__、___1___，以及单独一行的 ... / ……
+  var OP_BLANK_RE = /_{2,}\s*[（(]\s*\d+\s*[)）]\s*_{1,}|_{2,}\s*\d+\s*_{1,}|_{3,}/g;
+  var OP_DOTLINE_RE = /^\s*(?:\.{3,}|…+)\s*$/;
+  function opIsNote(ln) { return /^\s*#/.test(ln) && /[\u4e00-\u9fa5]/.test(ln); }
+
   // 操作题：源码里的横线 → 输入框（保留行号）
   function opEditLines(tpl, vals) {
     vals = vals || {};
@@ -302,12 +307,21 @@
     return lines.map(function (ln, i) {
       var seq = 0;
       // 中文说明注释里的 “# 请在______处…” 是说明，不是答题空，不能变成输入框
-      var isNote = /^\s*#/.test(ln) && /[\u4e00-\u9fa5]/.test(ln);
-      var html = String(ln).replace(/_{3,}/g, function (m) {
+      var isNote = opIsNote(ln);
+      if (!isNote && OP_DOTLINE_RE.test(ln)) {
+        // 单独一行的 ... / …… 是整段代码的填空，用多行文本框
+        var dkey = i + ':0';
+        var dv = vals[dkey] || '';
+        return '<div class="cl"><span class="cl-n">' + (i + 1) + '</span><span class="cl-t">' +
+          '<textarea class="code-blank code-blank-multi" data-key="' + dkey + '" rows="3" ' +
+          'placeholder="点这里填写代码（可多行）" autocomplete="off" spellcheck="false">' +
+          esc(dv) + '</textarea></span></div>';
+      }
+      var html = String(ln).replace(OP_BLANK_RE, function (m) {
         if (isNote) return m;
         var key = i + ':' + seq;
         var v = vals[key] || '';
-        var w = Math.max(80, Math.min(360, m.length * 9));
+        var w = Math.max(80, Math.min(360, m.length * 8));
         seq++;
         return '<input class="code-blank" data-key="' + key + '" style="width:' + w + 'px" value="' +
           esc(v) + '" autocomplete="off" spellcheck="false">';
@@ -316,7 +330,6 @@
       return '<div class="cl"><span class="cl-n">' + (i + 1) + '</span><span class="cl-t">' + html + '</span></div>';
     }).join('');
   }
-
   // 返回还没填的空输入框数量（含下标），用于运行/判分前拦截，避免把 pass 塞进表达式报语法错
   function opMissingBlanks() {
     var miss = [];
@@ -333,9 +346,15 @@
     var tpl = window.__OP_TPL || '';
     return String(tpl).replace(/\r\n/g, '\n').split('\n').map(function (ln, i) {
       var seq = 0;
-      var isNote = /^\s*#/.test(ln) && /[\u4e00-\u9fa5]/.test(ln);
-      return String(ln).replace(/_{3,}/g, function (m) {
-        if (isNote) return m;
+      var isNote = opIsNote(ln);
+      if (isNote) return ln;
+      if (OP_DOTLINE_RE.test(ln)) {
+        var lead = (ln.match(/^\s*/) || [''])[0];
+        var dv = map[i + ':0'];
+        var body = (dv == null || String(dv).trim() === '') ? 'pass' : String(dv).replace(/\r\n/g, '\n');
+        return body.split('\n').map(function (l) { return lead + l; }).join('\n');
+      }
+      return String(ln).replace(OP_BLANK_RE, function () {
         var key = i + ':' + seq; seq++;
         var v = map[key];
         return (v == null || v === '') ? 'pass' : v;
@@ -1127,20 +1146,33 @@
 
   /* ---------- 专项练习 ---------- */
   function tabPractice(key) {
-    var b = ensure(key);
-    if (!b) return;
-    ST.current = b.key; save();
+    key = key || currentKey();
+    var b = BANK_MAP[key];
+    var cat = catOf(key);
+    var hasSummary = !!(cat && cat.types && cat.kps);
+    if (!b && !hasSummary) { b = ensure(key); if (!b) return; }
+    var name = b ? b.name : (cat && cat.name) || '';
+    var total, counts, kpMap;
+    if (b) {
+      total = b.questions.length;
+      counts = bankCache(b).types;
+      kpMap = bankCache(b).kp;
+    } else {
+      total = cat.count || 0;
+      counts = cat.types || {};
+      kpMap = cat.kps || {};
+      prefetchBank(key);   // 页面先用摘要画出来，完整题库在后台加载
+    }
+    ST.current = key; save();
 
-    var p = ST.progress[b.key] || { n: 0, c: 0, kp: {} };
-    var counts = typeCounts(b);
-    var total = b.questions.length;
+    var p = ST.progress[key] || { n: 0, c: 0, kp: {} };
     var donePct = Math.round(p.n / total * 100);
     var rate = p.n ? Math.round(p.c / p.n * 100) : 0;
-    var wrongN = Object.keys(ST.wrong[b.key] || {}).filter(function (id) { return !wrongRec(ST.wrong[b.key], id).fixed; }).length;
-    var favN = Object.keys(ST.fav[b.key] || {}).length;
-    var hardN = Object.keys(ST.hard[b.key] || {}).length;
-    var noteN = Object.keys(ST.notes[b.key] || {}).length;
-    var masterN = Object.keys(ST.master[b.key] || {}).length;
+    var wrongN = Object.keys(ST.wrong[key] || {}).filter(function (id) { return !wrongRec(ST.wrong[key], id).fixed; }).length;
+    var favN = Object.keys(ST.fav[key] || {}).length;
+    var hardN = Object.keys(ST.hard[key] || {}).length;
+    var noteN = Object.keys(ST.notes[key] || {}).length;
+    var masterN = Object.keys(ST.master[key] || {}).length;
 
     // 题型分布条
     var TYPE_COLOR = { single: '#3D5AB8', fill: '#7B8FDC', judge: '#B4C0EC', operation: '#DCE2F6' };
@@ -1150,7 +1182,7 @@
     var TYPE_ICON = { single: 'tSingle', fill: 'tFill', judge: 'tJudge', operation: 'tOp' };
     var typeItems = TYPE_META.map(function (t) {
       var n = counts[t.key] || 0;
-      var go = n ? ' data-go="#/practice?key=' + b.key + '&mode=type&tp=' + t.key + '"' : '';
+      var go = n ? ' data-go="#/practice?key=' + key + '&mode=type&tp=' + t.key + '"' : '';
       return '<button class="tp' + (n ? '' : ' off') + '"' + go + '>' +
         '<span class="tp-i">' + icon(TYPE_ICON[t.key], 18) + '</span>' +
         '<span class="tp-n">' + esc(t.short) + '</span>' +
@@ -1158,8 +1190,6 @@
     }).join('');
 
     // 模块
-    var kpMap = bankCache(b).kp;
-    var kpMap = bankCache(b).kp;
     var mods = Object.keys(kpMap).sort(function (x, y) { return kpMap[y].total - kpMap[x].total; }).map(function (k) {
       var d = kpMap[k];
       return '<button class="mrow" data-mod="' + esc(k) + '">' +
@@ -1167,13 +1197,13 @@
         '<span class="mcount">' + d.total + '</span></button>';
     }).join('');
 
-    var weak = weakKps(b.key);
-    var cont = (ST.sessions || []).filter(function (s) { return s.bank === b.key && s.idx > 0 && s.idx < s.len; })
+    var weak = weakKps(key);
+    var cont = (ST.sessions || []).filter(function (s) { return s.bank === key && s.idx > 0 && s.idx < s.len; })
       .sort(function (x, y) { return y.ts - x.ts; })[0];
 
     app.innerHTML =
-      '<div class="appbar"><div class="titles"><h1>' + esc(b.name) + '</h1></div>' +
-      '<button class="icon-btn" data-go="#/search?key=' + b.key + '&from=practice">' + icon('search', 22) + '</button></div>' +
+      '<div class="appbar"><div class="titles"><h1>' + esc(name) + '</h1></div>' +
+      '<button class="icon-btn" data-go="#/search?key=' + key + '&from=practice">' + icon('search', 22) + '</button></div>' +
       '<div class="content">' +
         '<div class="card ov">' +
           '<div class="ov-top"><div class="ov-num"><i class="ov-cap">已练</i>' + (p.est ? '≈' : '') + p.n + '<span>/ ' + total + ' 题</span></div>' +
@@ -1181,10 +1211,10 @@
           '<div class="ov-bar"><i style="width:' + Math.max(2, donePct) + '%"></i></div>' +
           '<div class="ov-types">' + typeItems + '</div>' +
         '</div>' +
-        (weak.length ? '<div class="weak-line" data-go="#/practice?key=' + b.key + '&mode=seq&kp=' + encodeURIComponent(weak[0].k) + '">' +
+        (weak.length ? '<div class="weak-line" data-go="#/practice?key=' + key + '&mode=seq&kp=' + encodeURIComponent(weak[0].k) + '">' +
           '<span class="wl-tag">薄弱</span><span class="wl-name">' + esc(weak[0].k) + '</span>' +
           '<span class="wl-rate">' + weak[0].rate + '%</span><span class="wl-go">去练 ›</span></div>' : '') +
-        (cont ? '<div class="cont-row" data-cont="' + b.key + '" data-go="#/practice?key=' + b.key + '&mode=' + cont.mode +
+        (cont ? '<div class="cont-row" data-cont="' + key + '" data-go="#/practice?key=' + key + '&mode=' + cont.mode +
           (cont.tp ? '&tp=' + encodeURIComponent(cont.tp) : '') +
           (cont.kp ? '&kp=' + encodeURIComponent(cont.kp) : '') + '">' +
           '<span class="tag-blue">继续</span><div class="grow">' +
@@ -1192,10 +1222,10 @@
           '<div class="cr-sub">' + (sessionSub(cont) ? sessionSub(cont) + ' · ' : '') + '上次练到 ' + cont.idx + ' / ' + cont.len + '</div></div>' +
         '<button class="cr-del" data-del-cont="' + cont.bank + '" aria-label="删除记录">' + icon('trash', 15) + '</button>' + '</div>' : '') +
         '<div class="quick4 util">' +
-          '<button data-go="#/wrong?key=' + b.key + '"><span class="q4i">' + icon('wrong', 20) + '</span>错题' + (wrongN ? '<em>' + wrongN + '</em>' : '') + '</button>' +
-          '<button data-go="#/fav?key=' + b.key + '"><span class="q4i">' + icon('star', 20) + '</span>收藏' + (favN ? '<em>' + favN + '</em>' : '') + '</button>' +
-          '<button data-go="#/hard?key=' + b.key + '"><span class="q4i">' + icon('book', 20) + '</span>标记' + ((hardN + noteN + masterN) ? '<em>' + (hardN + noteN + masterN) + '</em>' : '') + '</button>' +
-          '<button data-go="#/stats?key=' + b.key + '"><span class="q4i">' + icon('chart', 20) + '</span>统计</button>' +
+          '<button data-go="#/wrong?key=' + key + '"><span class="q4i">' + icon('wrong', 20) + '</span>错题' + (wrongN ? '<em>' + wrongN + '</em>' : '') + '</button>' +
+          '<button data-go="#/fav?key=' + key + '"><span class="q4i">' + icon('star', 20) + '</span>收藏' + (favN ? '<em>' + favN + '</em>' : '') + '</button>' +
+          '<button data-go="#/hard?key=' + key + '"><span class="q4i">' + icon('book', 20) + '</span>标记' + ((hardN + noteN + masterN) ? '<em>' + (hardN + noteN + masterN) + '</em>' : '') + '</button>' +
+          '<button data-go="#/stats?key=' + key + '"><span class="q4i">' + icon('chart', 20) + '</span>统计</button>' +
           
         '</div>' +
         '<div class="section-title"><span>模块</span><span class="more">' + Object.keys(kpMap).length + '</span></div>' +
@@ -1204,14 +1234,15 @@
 
     bindGo();
     Array.prototype.forEach.call(document.querySelectorAll('[data-mod]'), function (el) {
-      el.addEventListener('click', function () { openModuleSheet(b.key, el.getAttribute('data-mod')); });
+      el.addEventListener('click', function () { openModuleSheet(key, el.getAttribute('data-mod')); });
     });
   }
 
   /* 选练习方式 */
   function openModuleSheet(key, kp) {
     var b = BANK_MAP[key];
-    var d = bankCache(b).kp[kp] || { total: 0, t: {} };
+    var kpMap = b ? bankCache(b).kp : ((catOf(key) || {}).kps || {});
+    var d = kpMap[kp] || { total: 0, t: {} };
     var parts = [];
     ['single', 'fill', 'judge', 'operation'].forEach(function (t) {
       if (d.t[t]) parts.push(TYPE_LABEL[t] + ' ' + d.t[t]);
