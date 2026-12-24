@@ -1826,7 +1826,9 @@
       feedback = '<div class="feedback ' + fbCls + '">' +
         '<div class="fb-head"><span class="fb-title">' + fbTitle + '</span>' +
         (q.explanation ? '<button class="link-btn" id="expBtn">' + (showExp ? '收起解析' : '查看解析') + '</button>' : '') + '</div>' +
-        '<div class="fb-row"><span>你的答案：</span>' + esc(String(picked) || '（空）') + '</div>' +
+        (isOp
+          ? '<div class="fb-row"><span>你的作答：</span>' + (String(picked).trim() ? codeLines(picked) : '（还没写代码）') + '</div>'
+          : '<div class="fb-row"><span>你的答案：</span>' + esc(String(picked) || '（空）') + '</div>') +
         (q.type === 'operation'
           ? '<div class="fb-row"><span>参考答案</span>' + codeLines(ansText) + '</div>' +
             '<div class="self-grade"><span>对一下自己的代码：</span>' +
@@ -2016,6 +2018,15 @@
     } else if (input) {
       s.picked[q.id] = input.value;
       if (input.blur) input.blur();
+    }
+    // 操作题没有自动判分：点「提交答案」直接进入参考答案 + 自评
+    if (q.type === 'operation') {
+      s.picked[q.id] = opBuildCode();
+      s.judged[q.id] = true;
+      s.answered++;
+      s.selfGrade = s.selfGrade || {};
+      drawQuestion();
+      return;
     }
     var picked = s.picked[q.id] || '';
     if (!String(picked).trim()) { toast('请先填写答案'); return; }
