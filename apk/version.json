@@ -1,0 +1,17 @@
+{
+    "notes":  "修复操作题提交后无法取消/重新作答；「我的」里加入检查更新，支持 GitHub / 国内镜像（jsDelivr）；题库随安装包更新。",
+    "versionName":  "1.0.2",
+    "sources":  [
+                    {
+                        "name":  "GitHub",
+                        "url":  "https://smart289.github.io/juwp_shuati-and-richang/apk/shuati-standalone-1.0.2.apk"
+                    },
+                    {
+                        "name":  "国内镜像",
+                        "url":  "https://cdn.jsdelivr.net/gh/smart289/juwp_shuati-and-richang@main/apk/shuati-standalone-1.0.2.apk"
+                    }
+                ],
+    "sha256":  "5bb0466b7746389e74ffdbcbf745a2f0173a8cd2428b30a657defdd696c0749f",
+    "versionCode":  3,
+    "size":  11990885
+}
