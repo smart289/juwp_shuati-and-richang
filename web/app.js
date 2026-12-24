@@ -2084,7 +2084,7 @@
       save(); drawQuestion();
     });
     var expBtn = $('#expBtn');
-    if (expBtn) expBtn.addEventListener('click', function () { s.showExp[q.id] = !s.showExp[q.id]; drawQuestion(); });
+    if (expBtn) expBtn.addEventListener('click', function () { s.showExp[q.id] = !showExp; drawQuestion(); });
 
     $('#hardBtn').addEventListener('click', function () {
       if (!ST.hard[s.key]) ST.hard[s.key] = {};
