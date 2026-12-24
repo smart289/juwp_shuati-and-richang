@@ -1205,7 +1205,15 @@
             '<div id="upText" style="font-size:12px;color:var(--muted);margin-top:12px;line-height:1.6">正在连接 ' + esc(s.name) + '…</div>' +
             '<div style="font-size:12px;color:var(--muted);margin-top:14px">下载完成后会自动打开系统安装界面，<br>按提示确认即可，做题记录不会丢。</div>' +
           '</div>');
-          try { window.QuizNative.startUpdate(String(s.url || ''), String(m.sha256 || ''), String(m.versionName || '')); }
+          var urls = [];
+          function pushSrc(src) { if (!src) return; if (src.url) urls.push(String(src.url)); (src.fallbacks || []).forEach(function (x) { if (x) urls.push(String(x)); }); }
+          pushSrc(s);
+          (m.sources || []).forEach(function (o) { if (o !== s) pushSrc(o); });
+          urls = urls.filter(function (v, i) { return v && urls.indexOf(v) === i; });
+          try {
+            if (window.QuizNative.startUpdateFallback) window.QuizNative.startUpdateFallback(JSON.stringify(urls), String(m.sha256 || ''), String(m.versionName || ''));
+            else window.QuizNative.startUpdate(String(s.url || ''), String(m.sha256 || ''), String(m.versionName || ''));
+          }
           catch (e) { window.__updateError('无法调用系统更新：' + (e && e.message ? e.message : e)); }
         });
       });
