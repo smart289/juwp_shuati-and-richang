@@ -301,7 +301,10 @@
     var lines = String(tpl).replace(/\r\n/g, '\n').split('\n');
     return lines.map(function (ln, i) {
       var seq = 0;
+      // 中文说明注释里的 “# 请在______处…” 是说明，不是答题空，不能变成输入框
+      var isNote = /^\s*#/.test(ln) && /[\u4e00-\u9fa5]/.test(ln);
       var html = String(ln).replace(/_{3,}/g, function (m) {
+        if (isNote) return m;
         var key = i + ':' + seq;
         var v = vals[key] || '';
         var w = Math.max(80, Math.min(360, m.length * 9));
@@ -314,6 +317,14 @@
     }).join('');
   }
 
+  // 返回还没填的空输入框数量（含下标），用于运行/判分前拦截，避免把 pass 塞进表达式报语法错
+  function opMissingBlanks() {
+    var miss = [];
+    Array.prototype.forEach.call(document.querySelectorAll('.code-blank'), function (el) {
+      if (!String(el.value || '').trim()) miss.push(el);
+    });
+    return miss;
+  }
   function opBuildCode() {
     var map = {};
     Array.prototype.forEach.call(document.querySelectorAll('.code-blank'), function (el) {
@@ -322,7 +333,9 @@
     var tpl = window.__OP_TPL || '';
     return String(tpl).replace(/\r\n/g, '\n').split('\n').map(function (ln, i) {
       var seq = 0;
-      return String(ln).replace(/_{3,}/g, function () {
+      var isNote = /^\s*#/.test(ln) && /[\u4e00-\u9fa5]/.test(ln);
+      return String(ln).replace(/_{3,}/g, function (m) {
+        if (isNote) return m;
         var key = i + ':' + seq; seq++;
         var v = map[key];
         return (v == null || v === '') ? 'pass' : v;
@@ -1864,10 +1877,22 @@
     });
     var runBtn = $('#runSrc');
     if (runBtn) runBtn.addEventListener('click', function () {
+      var missRun = opMissingBlanks();
+      if (missRun.length) {
+        toast('还有 ' + missRun.length + ' 个空没填，请填完再运行');
+        missRun[0].focus();
+        return;
+      }
       runPythonCode(opBuildCode(), $('#runOut'), runBtn);
     });
     var judgeBtn = $('#judgeSrc');
     if (judgeBtn) judgeBtn.addEventListener('click', function () {
+      var missJudge = opMissingBlanks();
+      if (missJudge.length) {
+        toast('还有 ' + missJudge.length + ' 个空没填，请填完再判分');
+        missJudge[0].focus();
+        return;
+      }
       var meta0 = (function () { var m0 = ensureOpSrc(s.key, null); return m0 ? m0[q.id] : null; })();
       judgeOpCode(opBuildCode(), meta0, $('#runOut'), judgeBtn);
     });

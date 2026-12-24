@@ -1,0 +1,36 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>opmissingtest</title>
+<style>html,body{margin:0}iframe{width:390px;height:844px;border:0}</style></head><body>
+<div id="out" style="font:11px monospace;white-space:pre-wrap">…</div>
+<script>
+  var R = [];
+  function show() { document.getElementById('out').textContent = R.join('\n'); document.title = 'done'; }
+  function w(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  (async function () {
+    localStorage.clear();
+    var f = document.createElement('iframe'); document.body.appendChild(f);
+    f.src = '/index.html#/practice?key=python&mode=type&tp=operation&at=3';
+    for (var i = 0; i < 300; i++) { await w(100); if (f.contentDocument && f.contentDocument.querySelector('#runSrc') && f.contentDocument.querySelectorAll('.code-blank').length) break; }
+    var d = f.contentDocument;
+    var boxes = d.querySelectorAll('.code-blank');
+    R.push('题号 id143 空数: ' + boxes.length);
+    boxes[0].value = 'import turtle as t';
+    boxes[0].dispatchEvent(new f.contentWindow.Event('input', { bubbles: true }));
+    // 只填第一个空，其余留空 → 点运行应该提示没填完，而不是把 pass 塞进表达式
+    d.querySelector('#runSrc').click();
+    await w(500);
+    var toast = (d.querySelector('#toast') || {}).textContent || '';
+    R.push('toast: ' + toast);
+    R.push(/个空没填/.test(toast) ? 'PASS 漏填空提示' : 'FAIL 没有漏填空提示');
+    var out = d.querySelector('#runOut');
+    R.push('runOut 仍隐藏: ' + (out ? out.classList.contains('hide') : 'no runOut'));
+    R.push('第一个空获得焦点: ' + (d.activeElement && d.activeElement.className || ''));
+    // 判分也一样拦截
+    d.querySelector('#judgeSrc').click();
+    await w(400);
+    var toast2 = (d.querySelector('#toast') || {}).textContent || '';
+    R.push('判分 toast: ' + toast2);
+    R.push(/个空没填/.test(toast2) ? 'PASS 判分前漏填空提示' : 'FAIL 判分没有拦截');
+    show();
+  })();
+</script></body></html>
