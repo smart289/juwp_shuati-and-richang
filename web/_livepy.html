@@ -4,15 +4,22 @@
 <div id="out" style="font:11px monospace;white-space:pre-wrap">…</div>
 <script>
   var R = [];
-  function ok(n, c, e) { R.push((c ? 'PASS ' : 'FAIL ') + n + (e !== undefined && e !== '' ? ' [' + e + ']' : '')); document.getElementById('out').textContent = R.join('\n'); }
+  function show() { document.getElementById('out').textContent = R.join('\n'); }
+  function ok(n, c, e) { R.push((c ? 'PASS ' : 'FAIL ') + n + (e !== undefined && e !== '' ? ' [' + e + ']' : '')); show(); }
   function w(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
   (async function () {
     var f = document.createElement('iframe'); document.body.appendChild(f);
     f.src = './index.html#/practice?key=python&mode=type&tp=operation&at=1';
-    await w(2500);
-    var d = f.contentDocument;
-    ok('操作题页面渲染', !!d.querySelector('#runSrc'), d.querySelector('#runSrc') ? 'ok' : 'no');
-    if (d.querySelector('#runSrc')) {
+    var d;
+    var t0 = performance.now();
+    while (performance.now() - t0 < 30000) {
+      await w(300);
+      try { d = f.contentDocument; if (d && d.querySelector('#runSrc')) break; } catch (e) { }
+    }
+    d = f.contentDocument;
+    var waited = Math.round(performance.now() - t0);
+    ok('操作题页面渲染 (' + waited + 'ms)', !!(d && d.querySelector('#runSrc')), d && d.querySelector('#runSrc') ? 'ok' : (d ? (d.body.innerText || '').slice(0, 80) : 'no doc'));
+    if (d && d.querySelector('#runSrc')) {
       d.querySelector('#runSrc').click();
       for (var i = 0; i < 600; i++) {
         await w(500);
@@ -24,7 +31,7 @@
       ok('没有报运行环境不可用', out.indexOf('运行环境不可用') < 0);
       ok('Python 有跑出结果', out.indexOf('正在启动') < 0 && out.length > 0);
     }
-    document.getElementById('out').textContent = R.join('\n');
+    show();
     document.title = 'done';
   })();
 </script></body></html>
