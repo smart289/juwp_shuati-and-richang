@@ -3414,30 +3414,7 @@
   }
   render();
 
-  // 首屏之后空闲时预取当前题库，避免第一次点错题本/收藏时现下载 1MB
-  function prefetchCurrent() {
-    var key = currentKey();
-    if (!key || BANK_MAP[key] || PENDING[key]) return;
-    PENDING[key] = true;
-    loadScript('data/bank-' + key + '.js').then(function () { PENDING[key] = false; },
-      function () { PENDING[key] = false; });
-  }
-  if (window.requestIdleCallback) window.requestIdleCallback(prefetchCurrent, { timeout: 1500 });
-  else setTimeout(prefetchCurrent, 400);
-
-  /* 空闲时把其余题库也拉下来，跨库跳转（我的→错题本）不再等 1MB */
-  function prefetchRest(i) {
-    var list = CATALOG.map(function (c) { return c.key; }).filter(function (k) { return !BANK_MAP[k] && !PENDING[k]; });
-    if (i >= list.length) return;
-    var key = list[i];
-    PENDING[key] = true;
-    loadScript('data/bank-' + key + '.js').then(function () {
-      PENDING[key] = false;
-      setTimeout(function () { prefetchRest(i + 1); }, 800);
-    }, function () { PENDING[key] = false; });
-  }
-  setTimeout(function () {
-    if (window.requestIdleCallback) window.requestIdleCallback(function () { prefetchRest(0); }, { timeout: 3000 });
-    else prefetchRest(0);
-  }, 2000);
+  // 首屏之后空闲时预取当前题库和其余题库（统一走 prefetchBank，骨架屏不会卡死）
+  setTimeout(function () { prefetchBank(currentKey()); }, 300);
+  setTimeout(prefetchAllBanks, 2000);
 })();

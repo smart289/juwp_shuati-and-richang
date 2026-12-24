@@ -1,0 +1,39 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>slowtest</title>
+<style>html,body{margin:0}iframe{width:390px;height:844px;border:0}</style></head><body>
+<div id="out" style="font:11px monospace;white-space:pre-wrap">…</div>
+<script>
+  var R = [];
+  function show() { document.getElementById('out').textContent = R.join('\n'); document.title = 'done'; }
+  function w(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  function waitFor(fn, timeout) {
+    var t0 = performance.now();
+    return new Promise(function (resolve) {
+      (function loop() {
+        var r = false; try { r = fn(); } catch (e) { }
+        if (r) return resolve(true);
+        if (performance.now() - t0 > (timeout || 15000)) return resolve(false);
+        setTimeout(loop, 20);
+      })();
+    });
+  }
+  (async function () {
+    localStorage.clear();
+    var f = document.createElement('iframe'); document.body.appendChild(f);
+    f.src = '/index.html#/tab/home';
+    await waitFor(function () { return f.contentDocument && f.contentDocument.querySelector('.today-card'); }, 15000);
+    var win = f.contentWindow, d = f.contentDocument;
+    await w(700);  // 正在预取（bank 延迟 1200ms）
+    var skelBefore = !!d.querySelector('.skl');
+    // 直接在预取途中点练习 tab
+    d.querySelector('.tabbar [data-go="#/tab/practice"]').click();
+    await w(400);
+    var skelDuring = !!d.querySelector('.skl');
+    // 等待预取完成 + 渲染
+    var ok = await waitFor(function () { return d.querySelector('.ov') || d.querySelector('.empty'); }, 8000);
+    R.push('预取途中点击练习，骨架屏=' + skelDuring);
+    R.push('最终练习页出现=' + ok + '，是否仍卡骨架=' + !!d.querySelector('.skl'));
+    R.push(ok && !d.querySelector('.skl') ? 'PASS 不再卡骨架屏' : 'FAIL 仍卡骨架屏');
+    show();
+  })();
+</script></body></html>
