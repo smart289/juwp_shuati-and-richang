@@ -1247,15 +1247,31 @@
     };
 
     loading('正在检查更新…');
-    function fetchJson(u) {
-      return fetch(u, { cache: 'no-store' }).then(function (r) {
-        if (!r.ok) throw new Error('HTTP ' + r.status);
-        return r.json();
+    function fetchJson(u, timeoutMs) {
+      return new Promise(function (resolve, reject) {
+        var ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+        var done = false;
+        var tid = setTimeout(function () {
+          if (done) return;
+          done = true;
+          if (ctrl) ctrl.abort();
+          reject(new Error('timeout'));
+        }, timeoutMs || 7000);
+        fetch(u, { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined }).then(function (r) {
+          if (!r.ok) throw new Error('HTTP ' + r.status);
+          return r.json();
+        }).then(function (j) {
+          if (done) return;
+          done = true; clearTimeout(tid); resolve(j);
+        }, function (e) {
+          if (done) return;
+          done = true; clearTimeout(tid); reject(e);
+        });
       });
     }
     var urls = ['https://smart289.github.io/juwp_shuati-and-richang/apk/version.json',
       'https://cdn.jsdelivr.net/gh/smart289/juwp_shuati-and-richang@main/apk/version.json'];
-    var p = fetchJson(urls[0]).catch(function () { return fetchJson(urls[1]); });
+    var p = fetchJson(urls[0], 7000).catch(function () { return fetchJson(urls[1], 7000); });
     p.then(function (m) {
       if (!onPage()) return;
       if (!m || !m.versionCode || !m.sources || !m.sources.length) { window.__updateError('更新清单格式不对'); return; }
