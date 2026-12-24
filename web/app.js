@@ -1958,7 +1958,7 @@
             '<button class="btn small" id="redoOp">重新作答</button></div>'
           : '<div class="fb-row"><span>正确答案：</span><b>' + esc(ansText) + '</b></div>') +
         '</div>' +
-        (showExp && q.explanation ? '<div class="card"><div class="card-title">题目解析</div><div class="rexp">' + esc(q.explanation) + '</div></div>' : '');
+        (showExp && q.explanation ? '<div class="card exp-card"><div class="card-title">题目解析</div><div class="rexp">' + esc(q.explanation) + '</div></div>' : '');
     }
 
     var harded = ST.hard[s.key] && ST.hard[s.key][q.id];
@@ -2084,7 +2084,15 @@
       save(); drawQuestion();
     });
     var expBtn = $('#expBtn');
-    if (expBtn) expBtn.addEventListener('click', function () { s.showExp[q.id] = !showExp; drawQuestion(); });
+    if (expBtn) expBtn.addEventListener('click', function () {
+      s.showExp[q.id] = !showExp;
+      drawQuestion();
+      if (!showExp) {
+        // 解析在参考答案下面，展开后自动滚过去，不然屏幕上看不到变化
+        var exCard = document.querySelector('.exp-card');
+        if (exCard) exCard.scrollIntoView({ block: 'start' });
+      }
+    });
 
     $('#hardBtn').addEventListener('click', function () {
       if (!ST.hard[s.key]) ST.hard[s.key] = {};

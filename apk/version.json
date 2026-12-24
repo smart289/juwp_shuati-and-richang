@@ -1,17 +1,17 @@
 {
-    "notes":  "修复操作题自评后“查看解析/收起解析”第一次点击无反应的问题（现在按当前显示状态切换）。",
-    "versionName":  "1.0.5",
+    "notes":  "修复查看解析：展开后解析在参考答案下方屏幕外看不到；现在展开会自动滚动到解析位置。",
+    "versionName":  "1.0.6",
     "sources":  [
                     {
                         "name":  "GitHub",
-                        "url":  "https://smart289.github.io/juwp_shuati-and-richang/apk/shuati-standalone-1.0.5.apk"
+                        "url":  "https://smart289.github.io/juwp_shuati-and-richang/apk/shuati-standalone-1.0.6.apk"
                     },
                     {
                         "name":  "国内镜像",
-                        "url":  "https://cdn.jsdelivr.net/gh/smart289/juwp_shuati-and-richang@main/apk/shuati-standalone-1.0.5.apk"
+                        "url":  "https://cdn.jsdelivr.net/gh/smart289/juwp_shuati-and-richang@main/apk/shuati-standalone-1.0.6.apk"
                     }
                 ],
-    "sha256":  "4f8966f6a2bc1a43cad1ffbe8006cf46351b1c0ee5b62449596ae340135e1e34",
-    "versionCode":  6,
-    "size":  14775498
+    "sha256":  "2ed11486df2ad83147187baca5dcf37e1db72370d47f1e1d42dfad0faba9714d",
+    "versionCode":  7,
+    "size":  14775590
 }
