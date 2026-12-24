@@ -153,14 +153,26 @@
   function loadPyRuntime() {
     if (PY_RUNTIME) return Promise.resolve(PY_RUNTIME);
     if (PY_LOADING) return PY_LOADING;
+    // 先找本地副本的 vendor；热更后 vendor 丢了就退回 APK 内置的 assets/shuati/vendor
+    var bases = ['vendor/pyodide/', '/assets/shuati/vendor/pyodide/'];
     PY_LOADING = new Promise(function (resolve, reject) {
-      function boot() { resolve(window.loadPyodide({ indexURL: 'vendor/pyodide/' })); }
-      if (window.loadPyodide) return boot();
-      var s = document.createElement('script');
-      s.src = 'vendor/pyodide/pyodide.js';
-      s.onload = boot;
-      s.onerror = function () { reject(new Error('无法加载 Python 运行环境')); };
-      document.head.appendChild(s);
+      var idx = 0;
+      function attempt() {
+        if (idx >= bases.length) { reject(new Error('无法加载 Python 运行环境')); return; }
+        var base = bases[idx++];
+        function boot() {
+          try {
+            Promise.resolve(window.loadPyodide({ indexURL: base })).then(resolve, function () { attempt(); });
+          } catch (e) { attempt(); }
+        }
+        if (window.loadPyodide) return boot();
+        var sc = document.createElement('script');
+        sc.src = base + 'pyodide.js';
+        sc.onload = boot;
+        sc.onerror = function () { attempt(); };
+        document.head.appendChild(sc);
+      }
+      attempt();
     }).then(function (py) { PY_RUNTIME = py; return py; })
       .catch(function (e) { PY_LOADING = null; throw e; });
     return PY_LOADING;
