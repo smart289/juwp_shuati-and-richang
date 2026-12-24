@@ -1072,6 +1072,8 @@
           '<div class="me-row danger" id="resetBankRow"><span class="me-i">' + icon('trash', 18) + '</span>' +
             '<span class="me-label">重置当前题库</span>' +
             '<span class="me-num">清零本库进度</span></div>' +
+          (window.QuizNative ? '<div class="me-row" id="updateRow"><span class="me-i">' + icon('list', 18) + '</span>' +
+            '<span class="me-label">检查更新</span><span class="me-num">安装包 / 题库</span></div>' : '') +
           
         '</div>' +
       '</div>' + tabBar('me');
@@ -1092,6 +1094,10 @@
           save(); toast('已清零'); render();
         } catch (e) { toast('清零失败：' + e.message); }
       });
+    });
+    var updateRow = document.getElementById('updateRow');
+    if (updateRow) updateRow.addEventListener('click', function () {
+      try { window.QuizNative.openUpdate(); } catch (e) { toast('当前环境不支持应用内更新'); }
     });
     $('#nightBtn').addEventListener('click', function () {
       ST.settings.night = !ST.settings.night; save(); applyTheme(); tabMe();
@@ -1833,7 +1839,8 @@
           ? '<div class="fb-row"><span>参考答案</span>' + codeLines(ansText) + '</div>' +
             '<div class="self-grade"><span>对一下自己的代码：</span>' +
             '<button class="btn small' + (selfOk === true ? ' primary' : '') + '" data-self="1">做对了</button>' +
-            '<button class="btn small' + (selfOk === false ? ' primary' : '') + '" data-self="0">做错了</button></div>'
+            '<button class="btn small' + (selfOk === false ? ' primary' : '') + '" data-self="0">做错了</button>' +
+            '<button class="btn small" id="redoOp">重新作答</button></div>'
           : '<div class="fb-row"><span>正确答案：</span><b>' + esc(ansText) + '</b></div>') +
         '</div>' +
         (showExp && q.explanation ? '<div class="card"><div class="card-title">题目解析</div><div class="rexp">' + esc(q.explanation) + '</div></div>' : '');
@@ -1983,6 +1990,15 @@
         if (prev === undefined) recordAnswer(s.key, q, ok);
         drawQuestion();
       });
+    });
+    var redoOpBtn = document.getElementById('redoOp');
+    if (redoOpBtn) redoOpBtn.addEventListener('click', function () {
+      // 取消本次提交：清掉判定和自评，回到可修改、可重新提交答案的状态
+      if (s.selfGrade) delete s.selfGrade[q.id];
+      if (s.judged) delete s.judged[q.id];
+      s.answered = Math.max(0, (s.answered || 0) - 1);
+      s.correct = Math.max(0, (s.correct || 0) - (selfOk === true ? 1 : 0));
+      drawQuestion();
     });
     $('#listBtn').addEventListener('click', function () { openQList(s); });
     $('#restartBtn').addEventListener('click', function () { reopenPractice(s); });
