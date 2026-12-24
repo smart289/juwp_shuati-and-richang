@@ -298,6 +298,7 @@
   // 操作题里“空”的写法很多：______、______(1)______、__(1)__、__1__、___1___，以及单独一行的 ... / ……
   var OP_BLANK_RE = /_{2,}\s*[（(]\s*\d+\s*[)）]\s*_{1,}|_{2,}\s*\d+\s*_{1,}|_{3,}/g;
   var OP_DOTLINE_RE = /^\s*(?:\.{3,}|…+)\s*$/;
+  var OP_WHOLE_BLANK_RE = /^(\s*)(_+)\s*(?:#.*)?$/;
   function opIsNote(ln) { return /^\s*#/.test(ln) && /[\u4e00-\u9fa5]/.test(ln); }
 
   // 操作题：源码里的横线 → 输入框（保留行号）
@@ -316,6 +317,17 @@
           '<textarea class="code-blank code-blank-multi" data-key="' + dkey + '" rows="3" ' +
           'placeholder="点这里填写代码（可多行）" autocomplete="off" spellcheck="false">' +
           esc(dv) + '</textarea></span></div>';
+      }
+      if (!isNote) {
+        var wm = ln.match(OP_WHOLE_BLANK_RE);
+        if (wm) {
+          var wkey = i + ':0';
+          var wv = vals[wkey] || '';
+          return '<div class="cl"><span class="cl-n">' + (i + 1) + '</span><span class="cl-t">' +
+            '<textarea class="code-blank code-blank-multi" data-key="' + wkey + '" rows="3" ' +
+            'placeholder="点这里填写代码（可多行）" autocomplete="off" spellcheck="false">' +
+            esc(wv) + '</textarea></span></div>';
+        }
       }
       var html = String(ln).replace(OP_BLANK_RE, function (m) {
         if (isNote) return m;
@@ -353,6 +365,13 @@
         var dv = map[i + ':0'];
         var body = (dv == null || String(dv).trim() === '') ? 'pass' : String(dv).replace(/\r\n/g, '\n');
         return body.split('\n').map(function (l) { return lead + l; }).join('\n');
+      }
+      var wm2 = ln.match(OP_WHOLE_BLANK_RE);
+      if (wm2) {
+        var lead2 = wm2[1];
+        var wv2 = map[i + ':0'];
+        var body2 = (wv2 == null || String(wv2).trim() === '') ? 'pass' : String(wv2).replace(/\r\n/g, '\n');
+        return body2.split('\n').map(function (l) { return lead2 + l; }).join('\n');
       }
       return String(ln).replace(OP_BLANK_RE, function () {
         var key = i + ':' + seq; seq++;
@@ -725,6 +744,7 @@
     if (p[0] === 'bank' && p[1]) return viewTab('practice', p[1]);
     if (p[0] === 'practice') return viewPractice(q);
     if (p[0] === 'study') return viewStudy(q);
+    if (p[0] === 'update') return viewUpdate();
     if (p[0] === 'exam' && p[1]) return viewExamIntro(p[1], q);
     if (p[0] === 'examrun') return viewExamRun(q);
     if (p[0] === 'examresult') return viewExamResult();
@@ -1096,11 +1116,106 @@
       });
     });
     var updateRow = document.getElementById('updateRow');
-    if (updateRow) updateRow.addEventListener('click', function () {
-      try { window.QuizNative.openUpdate(); } catch (e) { toast('当前环境不支持应用内更新'); }
-    });
+    if (updateRow) updateRow.addEventListener('click', function () { go('#/update'); });
     $('#nightBtn').addEventListener('click', function () {
       ST.settings.night = !ST.settings.night; save(); applyTheme(); tabMe();
+    });
+  }
+
+  function viewUpdate() {
+    if (!window.QuizNative || !window.QuizNative.getVersion) { go('#/tab/me'); return; }
+    var cur = { versionName: '', versionCode: 0 };
+    try { cur = JSON.parse(window.QuizNative.getVersion() || '{}') || cur; } catch (e) { }
+    function onPage() { return (location.hash || '').indexOf('#/update') === 0; }
+    function shell(html) {
+      app.innerHTML = '<div class="qhead">' +
+        '<button class="back" data-go="#/tab/me">' + icon('back', 24) + '</button>' +
+        '<div class="qtitle"><div class="qname">检查更新</div><div class="qmeta">刷题·校园助手 独立版</div></div>' +
+        '</div><div class="content">' + html + '</div>';
+      bindGo();
+    }
+    function info(html) {
+      return '<div class="card" style="padding:22px 18px;text-align:center">' + html + '</div>';
+    }
+    function loading(txt) { shell(info('<div style="font-size:15px;color:var(--muted);padding:16px 0">' + txt + '</div>')); }
+
+    window.__updateProgress = function (pct, text) {
+      var bar = document.getElementById('upBar'); var t = document.getElementById('upText');
+      if (bar) bar.style.width = Math.max(0, Math.min(100, Number(pct) || 0)) + '%';
+      if (t && text) t.textContent = text;
+    };
+    window.__updateInstall = function () {
+      var t = document.getElementById('upText'); var b = document.getElementById('upBar');
+      if (b) b.style.width = '100%';
+      if (t) t.textContent = '下载完成，正在打开系统安装界面…';
+    };
+    window.__updateError = function (msg) {
+      if (!onPage()) return;
+      shell(info('<div style="font-size:16px;font-weight:600;margin-bottom:8px">更新失败</div>' +
+        '<div style="color:var(--muted);font-size:13px;line-height:1.6">' + esc(String(msg || '下载没有完成')) + '</div>') +
+        '<button class="btn primary block" id="upBackMe" style="margin-top:14px">返回我的</button>');
+      var b = document.getElementById('upBackMe');
+      if (b) b.addEventListener('click', function () { go('#/tab/me'); });
+    };
+
+    loading('正在检查更新…');
+    function fetchJson(u) {
+      return fetch(u, { cache: 'no-store' }).then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+      });
+    }
+    var urls = ['https://smart289.github.io/juwp_shuati-and-richang/apk/version.json',
+      'https://cdn.jsdelivr.net/gh/smart289/juwp_shuati-and-richang@main/apk/version.json'];
+    var p = fetchJson(urls[0]).catch(function () { return fetchJson(urls[1]); });
+    p.then(function (m) {
+      if (!onPage()) return;
+      if (!m || !m.versionCode || !m.sources || !m.sources.length) { window.__updateError('更新清单格式不对'); return; }
+      if (Number(m.versionCode) <= Number(cur.versionCode || 0)) {
+        shell(info('<div style="margin:6px 0 10px;color:var(--primary)">' + icon('check', 42) + '</div>' +
+          '<div style="font-size:20px;font-weight:700">已是最新版本</div>' +
+          '<div style="color:var(--muted);font-size:13px;margin-top:6px">当前版本 v' + esc(cur.versionName || m.versionName) + '</div>' +
+          '<div style="color:var(--muted);font-size:12px;margin-top:14px;line-height:1.7">题库和页面都会随安装包一起更新；<br>做题记录、错题、收藏都保存在本机。</div>') +
+          '<button class="btn primary block" id="upBackHome" style="margin-top:14px">回到首页</button>');
+        var bh = document.getElementById('upBackHome');
+        if (bh) bh.addEventListener('click', function () { go('#/tab/home'); });
+        return;
+      }
+      var mb = m.size ? (Number(m.size) / 1048576).toFixed(1) + ' MB' : '';
+      var btns = (m.sources || []).map(function (s, i) {
+        return '<button class="btn ' + (i === 0 ? 'primary ' : '') + 'block upSource" data-src="' + i + '" style="margin-top:10px">' +
+          '从' + esc(s.name || '下载源') + '下载安装</button>';
+      }).join('');
+      shell('<div class="card" style="padding:20px 18px">' +
+          '<div style="font-size:12px;color:var(--muted);letter-spacing:.5px">发现新版本</div>' +
+          '<div style="font-size:26px;font-weight:800;margin:2px 0 4px">v' + esc(m.versionName) + '</div>' +
+          '<div style="font-size:12px;color:var(--muted)">当前版本 v' + esc(cur.versionName || '') + (mb ? ' · 安装包 ' + esc(mb) : '') + '</div>' +
+          '<div style="font-size:13px;line-height:1.7;margin-top:12px;white-space:pre-wrap">' + esc(m.notes || '') + '</div>' +
+        '</div>' +
+        '<div class="card" style="padding:18px">' + btns +
+          '<div style="font-size:12px;color:var(--muted);line-height:1.7;margin-top:12px">安装记录 / 错题 / 收藏都会保留。<br>一个源慢或失败时，可以换另一个源再试。</div>' +
+        '</div>');
+      Array.prototype.forEach.call(document.querySelectorAll('.upSource'), function (el) {
+        el.addEventListener('click', function () {
+          var s = (m.sources || [])[Number(el.getAttribute('data-src'))];
+          if (!s) return;
+          shell('<div class="card" style="padding:24px 18px;text-align:center">' +
+            '<div style="font-size:17px;font-weight:700;margin-bottom:16px">正在下载 v' + esc(m.versionName) + '</div>' +
+            '<div style="height:8px;background:#E5E9F2;border-radius:5px;overflow:hidden"><i id="upBar" style="display:block;height:100%;width:0%;background:var(--primary);transition:width .2s"></i></div>' +
+            '<div id="upText" style="font-size:12px;color:var(--muted);margin-top:12px;line-height:1.6">正在连接 ' + esc(s.name) + '…</div>' +
+            '<div style="font-size:12px;color:var(--muted);margin-top:14px">下载完成后会自动打开系统安装界面，<br>按提示确认即可，做题记录不会丢。</div>' +
+          '</div>');
+          try { window.QuizNative.startUpdate(String(s.url || ''), String(m.sha256 || ''), String(m.versionName || '')); }
+          catch (e) { window.__updateError('无法调用系统更新：' + (e && e.message ? e.message : e)); }
+        });
+      });
+    }).catch(function () {
+      if (!onPage()) return;
+      shell(info('<div style="font-size:16px;font-weight:600">检查更新失败</div>' +
+        '<div style="color:var(--muted);font-size:13px;line-height:1.7;margin-top:6px">连不上更新服务器，请检查网络后重试。</div>') +
+        '<button class="btn primary block" id="upRetry" style="margin-top:14px">重试</button>');
+      var br = document.getElementById('upRetry');
+      if (br) br.addEventListener('click', function () { viewUpdate(); });
     });
   }
 
