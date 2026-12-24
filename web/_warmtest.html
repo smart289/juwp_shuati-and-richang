@@ -1,0 +1,39 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>warmtest</title>
+<style>html,body{margin:0}iframe{width:390px;height:844px;border:0}</style></head><body>
+<div id="out" style="font:11px monospace;white-space:pre-wrap">…</div>
+<script>
+  var R = [];
+  function show() { document.getElementById('out').textContent = R.join('\n'); document.title = 'done'; }
+  function w(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  (async function () {
+    localStorage.clear();
+    var f = document.createElement('iframe'); document.body.appendChild(f);
+    f.src = '/index.html#/practice?key=python&mode=type&tp=operation&at=1';
+    var t0 = performance.now();
+    for (var i = 0; i < 300; i++) { await w(100); if (f.contentDocument && f.contentDocument.querySelector('#runSrc')) break; }
+    var d = f.contentDocument, win = f.contentWindow;
+    R.push('操作题页出现: ' + Math.round(performance.now() - t0) + 'ms');
+    var seenScript = false;
+    for (var j = 0; j < 400; j++) {
+      await w(100);
+      if (typeof win.loadPyodide === 'function') { seenScript = true; break; }
+    }
+    R.push('未点运行就自动加载 pyodide.js: ' + seenScript + '（' + Math.round(performance.now() - t0) + 'ms）');
+    // 再等 1.5s 模拟用户在读题（不点运行）
+    await w(1500);
+    var t1 = performance.now();
+    d.querySelector('#runSrc').click();
+    for (var k = 0; k < 600; k++) {
+      await w(100);
+      var txt = (d.querySelector('#runOut') || {}).textContent || '';
+      if (txt && txt.indexOf('正在启动') < 0) break;
+    }
+    var out = (d.querySelector('#runOut') || {}).textContent || '';
+    R.push('预热后点运行 → 出结果: ' + Math.round(performance.now() - t1) + 'ms');
+    R.push('输出: ' + out.replace(/\s+/g, ' ').slice(0, 120));
+    R.push(txt_ok(out) ? 'PASS 预热后运行正常' : 'FAIL 运行未通过');
+    function txt_ok(x) { return x.indexOf('运行环境不可用') < 0 && x.indexOf('正在启动') < 0 && x.length > 0; }
+    show();
+  })();
+</script></body></html>

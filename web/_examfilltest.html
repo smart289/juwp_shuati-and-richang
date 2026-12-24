@@ -24,7 +24,8 @@
     var nums = stem.match(/_{2,}\s*(\d+)\s*_{1,}/g);
     if (nums && nums.length) {
       var set = {}; nums.forEach(function (m) { set[String(m).replace(/[^0-9]/g, '')] = 1; });
-      return Object.keys(set).length;
+      var piped = ans.split(/[|｜]/).filter(function (x) { return x.trim(); }).length;
+      return Math.max(Object.keys(set).length, piped);
     }
     var pipe = ans.split(/[|｜]/).filter(function (x) { return x.trim(); });
     if (pipe.length > 1) return pipe.length;

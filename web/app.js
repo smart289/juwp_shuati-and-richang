@@ -177,6 +177,11 @@
       .catch(function (e) { PY_LOADING = null; throw e; });
     return PY_LOADING;
   }
+  // 操作题页面一打开就后台预热 Pyodide，读完题/写完代码再点「运行」就不用再等
+  function warmPython() {
+    if (PY_RUNTIME || PY_LOADING) return;
+    loadPyRuntime().catch(function () { });
+  }
   function runPythonCode(code, outEl, btn) {
     var old = btn.textContent;
     btn.textContent = '运行中…';
@@ -1844,6 +1849,10 @@
       });
     });
     if (meta && meta.tpl) window.__OP_TPL = meta.tpl;
+    if (q.type === 'operation') {
+      // 页面一打开就在后台预热 Python；用户读题/写代码的时间和加载时间重叠
+      setTimeout(warmPython, 500);
+    }
     Array.prototype.forEach.call(document.querySelectorAll('.code-blank'), function (el3) {
       el3.addEventListener('input', function () {
         if (!s.code) s.code = {};
@@ -1851,7 +1860,7 @@
         s.code[q.id][el3.getAttribute('data-key')] = el3.value;
         save();
       });
-      el3.addEventListener('focus', function () { keepInputVisible(el3); });
+      el3.addEventListener('focus', function () { keepInputVisible(el3); if (q.type === 'operation') warmPython(); });
     });
     var runBtn = $('#runSrc');
     if (runBtn) runBtn.addEventListener('click', function () {
@@ -2348,6 +2357,8 @@
         setTimeout(function () { copyAns.textContent = '复制答案'; }, 1400);
       });
     });
+    // 考试操作题也预热 Python 环境
+    if (q.type === 'operation') setTimeout(warmPython, 500);
     var examRun = $('#examRunSrc');
     if (examRun) examRun.addEventListener('click', function () {
       var ta = $('#fillInput');
