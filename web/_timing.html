@@ -1,0 +1,43 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>timing</title>
+<style>html,body{margin:0}iframe{width:390px;height:844px;border:0}</style></head><body>
+<div id="out" style="font:11px monospace;white-space:pre-wrap">…</div>
+<script>
+  var R = [];
+  function log(s) { R.push(s); document.getElementById('out').textContent = R.join('\n'); }
+  function w(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  function waitFor(fn, timeout) {
+    var t0 = performance.now();
+    return new Promise(function (resolve) {
+      (function loop() {
+        var r = false; try { r = fn(); } catch (e) { }
+        if (r) return resolve(performance.now() - t0);
+        if (performance.now() - t0 > (timeout || 15000)) return resolve(-1);
+        setTimeout(loop, 16);
+      })();
+    });
+  }
+  (async function () {
+    localStorage.clear();
+    var f = document.createElement('iframe');
+    f.src = '/index.html#/tab/home';
+    document.body.appendChild(f);
+    await waitFor(function () { return f.contentDocument && f.contentDocument.querySelector('.today-card'); });
+    var d = f.contentDocument, win = f.contentWindow;
+    var bankLoaded0 = !!(win.BANK_MAP && Object.keys(win.BANK_MAP).length);
+    log('home ready. BANK_MAP(exposed)= ' + (win.BANK_MAP ? 'yes' : 'no'));
+    await w(1200); // 模拟用户看首页的时间
+    var t0 = performance.now();
+    var link = d.querySelector('.tabbar [data-go="#/tab/practice"]');
+    link.click();
+    var sawSkeleton = false;
+    var timer = setInterval(function () {
+      try { if (d.querySelector('.skl')) sawSkeleton = true; } catch (e) { }
+    }, 20);
+    await waitFor(function () { return d.querySelector('.ov, .empty'); }, 15000);
+    clearInterval(timer);
+    var dt = Math.round(performance.now() - t0);
+    log('click practice -> content: ' + dt + ' ms, skeleton shown=' + sawSkeleton);
+    document.title = 'done';
+  })();
+</script></body></html>

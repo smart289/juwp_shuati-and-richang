@@ -56,6 +56,27 @@
   }
 
 
+  function prefetchAllBanks() {
+    var cur = currentKey();
+    var keys = CATALOG.map(function (c) { return c.key; });
+    keys.sort(function (a, b) { return (a === cur ? -1 : 0) - (b === cur ? -1 : 0); });
+    keys.forEach(function (k, i) { setTimeout(function () { prefetchBank(k); }, i * 350); });
+  }
+
+  // 后台预取题库：进首页或题库页时先把 bank-*.js 拉好，点进练习就不用等
+  function prefetchBank(key) {
+    key = key || currentKey();
+    if (!key || BANK_MAP[key] || PENDING[key]) return;
+    PENDING[key] = true;
+    loadScript('data/bank-' + key + '.js').then(function () {
+      PENDING[key] = false;
+      try { if (app.querySelector('.skl')) render(); } catch (e) { }
+    }, function () {
+      PENDING[key] = false;
+      try { if (app.querySelector('.skl')) render(); } catch (e) { }
+    });
+  }
+
   /* ---------- 顶部安全区：浏览器沉浸式/独立窗口下避开状态栏 ---------- */
   function syncTopInset() {
     try {
@@ -955,6 +976,7 @@
     Array.prototype.forEach.call(document.querySelectorAll('[data-rec]'), function (el) {
       el.addEventListener('click', function () { go('#/examrec?i=' + el.getAttribute('data-rec')); });
     });
+    setTimeout(function () { prefetchBank(key); }, 250);
   }
 
   /* 单条考试记录详情 */
@@ -1069,6 +1091,8 @@
         go('#/tab/practice');
       });
     });
+    // 题库页：后台预取所有题库（当前题库优先）
+    setTimeout(prefetchAllBanks, 300);
   }
 
   /* ---------- 专项练习 ---------- */

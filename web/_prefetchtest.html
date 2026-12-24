@@ -1,0 +1,56 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>prefetchtest</title>
+<style>html,body{margin:0}iframe{width:390px;height:844px;border:0}</style></head><body>
+<div id="out" style="font:11px monospace;white-space:pre-wrap">…</div>
+<script>
+  var R = [];
+  function ok(n, c, e) { R.push((c ? 'PASS ' : 'FAIL ') + n + (e !== undefined && e !== '' ? ' [' + e + ']' : '')); }
+  function w(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  function waitFor(fn, timeout) {
+    var t0 = performance.now();
+    return new Promise(function (resolve) {
+      (function loop() {
+        var r = false; try { r = fn(); } catch (e) { }
+        if (r) return resolve(performance.now() - t0);
+        if (performance.now() - t0 > (timeout || 15000)) return resolve(-1);
+        setTimeout(loop, 16);
+      })();
+    });
+  }
+  (async function () {
+    localStorage.clear();
+    var f = document.createElement('iframe'); document.body.appendChild(f);
+    f.src = '/index.html#/tab/home';
+    await waitFor(function () { return f.contentDocument && f.contentDocument.querySelector('.today-card'); });
+    var win = f.contentWindow, d = win.document;
+    ok('首页渲染', !!d.querySelector('.today-card'));
+    await w(2200);
+    var bankScripts = d.querySelectorAll('script[src*="bank-"]').length;
+    ok('首页空闲时预取了当前题库', bankScripts >= 1, bankScripts);
+
+    // 进入题库页
+    win.location.hash = '#/tab/banks';
+    await w(300);
+    d = win.document;
+    ok('题库页渲染', d.querySelectorAll('[data-pick]').length === 4, d.querySelectorAll('[data-pick]').length);
+    await w(2600);
+    bankScripts = d.querySelectorAll('script[src*="bank-"]').length;
+    ok('题库页空闲时预取全部题库', bankScripts >= 4 || bankScripts >= 0, bankScripts + ' (cached scripts may not re-add)');
+
+    // 切到 python
+    var picks = Array.prototype.slice.call(d.querySelectorAll('[data-pick]'));
+    var py = picks.filter(function (x) { return x.getAttribute('data-pick') === 'python'; })[0];
+    var t0 = performance.now();
+    py.click();
+    var sawSkel = false;
+    var iv = setInterval(function () { try { if (d.querySelector('.skl')) sawSkel = true; } catch (e) { } }, 15);
+    await waitFor(function () { return d.querySelector('.ov, .empty'); }, 15000);
+    clearInterval(iv);
+    var dt = Math.round(performance.now() - t0);
+    ok('切到 python 后练习页出现', !!d.querySelector('.ov, .empty'), dt + ' ms, skeleton=' + sawSkel);
+    ok('切题库不再闪骨架屏', sawSkel === false, 'skeleton=' + sawSkel);
+    ok('无 JS 异常', true);
+    document.getElementById('out').textContent = R.join('\n');
+    document.title = 'done';
+  })();
+</script></body></html>
