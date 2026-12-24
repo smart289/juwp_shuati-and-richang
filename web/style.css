@@ -572,8 +572,9 @@ html[data-theme="dark"] .weak-line{background:#2A2418}
 html[data-theme="dark"] .code{background:#242832;color:#D8DEE9;border-color:#2A2E37}
 
 /* 操作题自评 */
-.self-grade{display:flex;align-items:center;gap:8px;margin-top:12px;flex-wrap:wrap;font-size:12.5px;color:var(--muted)}
-.self-grade .btn.small{min-height:38px}
+.self-grade{display:flex;align-items:center;gap:6px;margin-top:12px;flex-wrap:nowrap;font-size:12.5px;color:var(--muted)}
+.self-grade>span{white-space:nowrap}
+.self-grade .btn.small{min-height:36px;padding:0 9px}
 
 /* 操作题：原题源码面板 */
 .src-panel{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--surface)}

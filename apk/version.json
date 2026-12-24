@@ -1,17 +1,17 @@
 {
-    "notes":  "修复查看解析：展开后解析在参考答案下方屏幕外看不到；现在展开会自动滚动到解析位置。",
-    "versionName":  "1.0.6",
+    "notes":  "调整操作题自评区布局：「自评：做对了 做错了 重新作答」现在同一行不再单独掉到下一行；保留查看解析自动滚动修复。",
+    "versionName":  "1.0.7",
     "sources":  [
                     {
                         "name":  "GitHub",
-                        "url":  "https://smart289.github.io/juwp_shuati-and-richang/apk/shuati-standalone-1.0.6.apk"
+                        "url":  "https://smart289.github.io/juwp_shuati-and-richang/apk/shuati-standalone-1.0.7.apk"
                     },
                     {
                         "name":  "国内镜像",
-                        "url":  "https://cdn.jsdelivr.net/gh/smart289/juwp_shuati-and-richang@main/apk/shuati-standalone-1.0.6.apk"
+                        "url":  "https://cdn.jsdelivr.net/gh/smart289/juwp_shuati-and-richang@main/apk/shuati-standalone-1.0.7.apk"
                     }
                 ],
-    "sha256":  "2ed11486df2ad83147187baca5dcf37e1db72370d47f1e1d42dfad0faba9714d",
-    "versionCode":  7,
-    "size":  14775590
+    "sha256":  "eec870acc442492e8538985fb28c830ac5216c05ea7e46df1468e858b610d0fd",
+    "versionCode":  8,
+    "size":  14775666
 }

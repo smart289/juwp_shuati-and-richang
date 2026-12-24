@@ -1952,7 +1952,7 @@
           : '<div class="fb-row"><span>你的答案：</span>' + esc(String(picked) || '（空）') + '</div>') +
         (q.type === 'operation'
           ? '<div class="fb-row"><span>参考答案</span>' + codeLines(ansText) + '</div>' +
-            '<div class="self-grade"><span>对一下自己的代码：</span>' +
+            '<div class="self-grade"><span>自评：</span>' +
             '<button class="btn small' + (selfOk === true ? ' primary' : '') + '" data-self="1">做对了</button>' +
             '<button class="btn small' + (selfOk === false ? ' primary' : '') + '" data-self="0">做错了</button>' +
             '<button class="btn small" id="redoOp">重新作答</button></div>'
