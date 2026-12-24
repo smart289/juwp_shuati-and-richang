@@ -1,9 +1,9 @@
 {
-  "version": "202612241852",
-  "url": "shuati-202612241852.zip",
-  "sha256": "7cb5cc9d5877a5d9bd1951610ec23122041dfdd28ae0561561f1de85feb5605b",
-  "size": 11118137,
+  "version": "202612241925",
+  "url": "shuati-202612241925.zip",
+  "sha256": "a33726fc569fe59d13883eccbf870d7a106d1c6216545026e5258d185874b468",
+  "size": 11119300,
   "files": 261,
   "notes": "含 Python 运行时",
-  "createdAt": "2026-12-24T10:52:21.391Z"
+  "createdAt": "2026-12-24T11:25:10.312Z"
 }

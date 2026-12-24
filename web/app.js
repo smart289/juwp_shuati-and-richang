@@ -300,11 +300,76 @@
   var OP_DOTLINE_RE = /^\s*(?:\.{3,}|…+)\s*$/;
   var OP_WHOLE_BLANK_RE = /^(\s*)(_+)\s*(?:#.*)?$/;
   function opIsNote(ln) { return /^\s*#/.test(ln) && /[\u4e00-\u9fa5]/.test(ln); }
+  function opFoundMarker(ln) { return /^\/\*+found\*+\/$/i.test(String(ln).trim()); }
+  // 判断 C 操作题的作答方式：
+  // - 已有下划线/__1__/整行空：沿用原逻辑
+  // - 改错题（/*****found*****/ 下一行是要改的代码）：把下一行变成可编辑框
+  // - 编程题（函数花括号里是空的）：在花括号里放一个多行作答框
+  function opTplLayout(tpl) {
+    var lines = String(tpl).replace(/\r\n/g, '\n').split('\n');
+    var hasBlanks = lines.some(function (ln) {
+      if (opIsNote(ln)) return false;
+      return OP_DOTLINE_RE.test(ln) || OP_WHOLE_BLANK_RE.test(ln) || !!String(ln).match(OP_BLANK_RE);
+    });
+    var foundEdit = {};
+    var body = null;
+    if (!hasBlanks) {
+      var anyFound = false;
+      for (var i = 0; i < lines.length; i++) {
+        if (opFoundMarker(lines[i]) && i + 1 < lines.length && !opFoundMarker(lines[i + 1])) {
+          foundEdit[i + 1] = true;
+          anyFound = true;
+          i++;
+        }
+      }
+      if (!anyFound) {
+        for (var o = 0; o < lines.length && !body; o++) {
+          var tt = lines[o].trim();
+          if (!(tt === '{' || /\{\s*$/.test(tt))) continue;
+          for (var k = o + 1; k < Math.min(lines.length, o + 25); k++) {
+            if (/^\}\s*;?\s*$/.test(lines[k].trim())) {
+              var inner = lines.slice(o + 1, k).join('\n')
+                .replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '').trim();
+              if (!inner) body = { open: o, close: k };
+              break;
+            }
+          }
+        }
+      }
+    }
+    return { lines: lines, hasBlanks: hasBlanks, foundEdit: foundEdit, body: body };
+  }
 
   // 操作题：源码里的横线 → 输入框（保留行号）
   function opEditLines(tpl, vals) {
     vals = vals || {};
-    var lines = String(tpl).replace(/\r\n/g, '\n').split('\n');
+    var layout = opTplLayout(tpl);
+    var lines = layout.lines;
+    if (!layout.hasBlanks) {
+      var out = [];
+      for (var li = 0; li < lines.length; li++) {
+        var raw = lines[li];
+        if (layout.body && li > layout.body.open && li < layout.body.close) continue;
+        if (layout.foundEdit[li]) {
+          var fk = li + ':0';
+          var fv = Object.prototype.hasOwnProperty.call(vals, fk) ? vals[fk] : raw.trim();
+          out.push('<div class="cl"><span class="cl-n">' + (li + 1) + '</span><span class="cl-t">' +
+            '<textarea class="code-blank code-blank-multi code-fix" data-key="' + fk + '" rows="2" ' +
+            'placeholder="修改这一行代码" autocomplete="off" spellcheck="false">' + esc(fv) + '</textarea></span></div>');
+          continue;
+        }
+        out.push('<div class="cl"><span class="cl-n">' + (li + 1) + '</span><span class="cl-t">' +
+          (esc(raw) || '&nbsp;') + '</span></div>');
+        if (layout.body && li === layout.body.open) {
+          var bv = Object.prototype.hasOwnProperty.call(vals, 'body') ? vals.body : '';
+          out.push('<div class="cl"><span class="cl-n">' + (li + 2) + '</span><span class="cl-t">' +
+            '<textarea class="code-blank code-blank-multi code-body" data-key="body" rows="5" ' +
+            'placeholder="在这里填写函数体代码（可多行）" autocomplete="off" spellcheck="false">' +
+            esc(bv) + '</textarea></span></div>');
+        }
+      }
+      return out.join('');
+    }
     return lines.map(function (ln, i) {
       var seq = 0;
       // 中文说明注释里的 “# 请在______处…” 是说明，不是答题空，不能变成输入框
@@ -356,7 +421,30 @@
       map[el.getAttribute('data-key')] = el.value;
     });
     var tpl = window.__OP_TPL || '';
-    return String(tpl).replace(/\r\n/g, '\n').split('\n').map(function (ln, i) {
+    var layout = opTplLayout(tpl);
+    if (!layout.hasBlanks) {
+      var out = [];
+      for (var li = 0; li < layout.lines.length; li++) {
+        var raw = layout.lines[li];
+        if (layout.body && li > layout.body.open && li < layout.body.close) continue;
+        if (layout.foundEdit[li]) {
+          var lead = (raw.match(/^\s*/) || [''])[0];
+          var fv = map[li + ':0'];
+          var val = fv == null ? raw.trim() : String(fv).replace(/\r\n/g, '\n');
+          if (val !== '') {
+            out.push(val.split('\n').map(function (l) { return lead + l; }).join('\n'));
+          }
+          continue;
+        }
+        out.push(raw);
+        if (layout.body && li === layout.body.open) {
+          var bv = map.body;
+          if (bv != null && String(bv).trim() !== '') out.push(String(bv).replace(/\r\n/g, '\n'));
+        }
+      }
+      return out.join('\n');
+    }
+    return layout.lines.map(function (ln, i) {
       var seq = 0;
       var isNote = opIsNote(ln);
       if (isNote) return ln;
@@ -1918,11 +2006,14 @@
               '</div>' +
             (tpl
               ? '<div class="code-edit" id="codeEdit">' + opEditLines(tpl, s.code && s.code[q.id]) + '</div>' +
-                '<div class="code-tip">点横线处直接写代码，可多行；写完点「运行」</div>'
+                '<div class="code-tip">' + (s.key === 'computer'
+                  ? 'C 语言操作题：在代码框里直接修改/填写；写完点底部「提交答案」对照参考答案自评'
+                  : '点横线处直接写代码，可多行；写完点「运行」') + '</div>'
               : '<div class="src-empty">正在载入原题源码…</div>') +
             '<div class="op-h2"><b>作答</b><span class="op-acts">' +
-              '<button class="src-act run" id="runSrc">运行</button>' +
-              '<button class="src-act" id="judgeSrc">判分</button>' +
+              (s.key === 'computer' ? '' :
+                '<button class="src-act run" id="runSrc">运行</button>' +
+                '<button class="src-act" id="judgeSrc">判分</button>') +
               '<button class="src-act" id="resetSrc">重置</button></span></div>' +
             '<pre class="run-out hide" id="runOut"></pre>' +
           '</div>' +
@@ -2025,7 +2116,7 @@
       });
     });
     if (meta && meta.tpl) window.__OP_TPL = meta.tpl;
-    if (q.type === 'operation') {
+    if (q.type === 'operation' && s.key !== 'computer') {
       // 页面一打开就在后台预热 Python；用户读题/写代码的时间和加载时间重叠
       setTimeout(warmPython, 500);
     }
@@ -2036,7 +2127,7 @@
         s.code[q.id][el3.getAttribute('data-key')] = el3.value;
         save();
       });
-      el3.addEventListener('focus', function () { keepInputVisible(el3); if (q.type === 'operation') warmPython(); });
+      el3.addEventListener('focus', function () { keepInputVisible(el3); if (q.type === 'operation' && s.key !== 'computer') warmPython(); });
     });
     var runBtn = $('#runSrc');
     if (runBtn) runBtn.addEventListener('click', function () {
@@ -2061,9 +2152,14 @@
     });
     var resetBtn = $('#resetSrc');
     if (resetBtn) resetBtn.addEventListener('click', function () {
-      Array.prototype.forEach.call(document.querySelectorAll('.code-blank'), function (el) { el.value = ''; });
       if (s.code) delete s.code[q.id];
       save();
+      if (s.key === 'computer' && q.type === 'operation') {
+        drawQuestion();
+        toast('已重置');
+        return;
+      }
+      Array.prototype.forEach.call(document.querySelectorAll('.code-blank'), function (el) { el.value = ''; });
       var out0 = $('#runOut');
       if (out0) { out0.classList.add('hide'); out0.textContent = ''; }
       toast('已重置');
@@ -2416,7 +2512,7 @@
             codeLines(opMeta.tpl).replace(/_{3,}/g, function (m) { return '<span class="blank">' + m + '</span>'; }) +
           '</div>'
         : '';
-      opts = tplHtml + '<div class="op-h2"><b>你的作答</b><button class="src-act run" id="examRunSrc">运行</button></div>' +
+      opts = tplHtml + '<div class="op-h2"><b>你的作答</b>' + (EXAM.key === 'computer' ? '' : '<button class="src-act run" id="examRunSrc">运行</button>') + '</div>' +
         '<textarea rows="4" id="fillInput" placeholder="填写答案" autocomplete="off">' + esc(picked) + '</textarea>' +
         '<pre class="run-out hide" id="runOut"></pre>';
     }
@@ -2572,7 +2668,7 @@
       });
     });
     // 考试操作题也预热 Python 环境
-    if (q.type === 'operation') setTimeout(warmPython, 500);
+    if (q.type === 'operation' && EXAM.key !== 'computer') setTimeout(warmPython, 500);
     var examRun = $('#examRunSrc');
     if (examRun) examRun.addEventListener('click', function () {
       var ta = $('#fillInput');
