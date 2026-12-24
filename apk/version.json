@@ -1,23 +1,23 @@
 {
-    "versionCode":  10,
-    "versionName":  "1.0.9",
-    "size":  14778042,
-    "sha256":  "3bf5caf7cf197aa2fdfd2180139e54ddfa96e3d4da525b2281fc0dfbcfd431de",
-    "notes":  "更新下载支持多镜像自动回退：国内镜像连接失败会自动尝试其他镜像，最后回退 GitHub；解决“选择国内镜像站连接失败”。",
+    "versionCode":  11,
+    "versionName":  "1.0.10",
+    "size":  14778782,
+    "sha256":  "8b3cee1bfd4344cc2c4e71f5b0d96d5a2fca62f670c2855739bc94c095dbc2a9",
+    "notes":  "下载更稳：下载慢/断流时用断点续传重试并放宽读超时，避免下到一半因超时失败。",
     "sources":  [
                     {
                         "name":  "GitHub",
-                        "url":  "https://smart289.github.io/juwp_shuati-and-richang/apk/shuati-standalone-1.0.9.apk"
+                        "url":  "https://smart289.github.io/juwp_shuati-and-richang/apk/shuati-standalone-1.0.10.apk"
                     },
                     {
                         "name":  "国内镜像",
-                        "url":  "https://cdn.jsdelivr.net/gh/smart289/juwp_shuati-and-richang@main/apk/shuati-standalone-1.0.9.apk",
+                        "url":  "https://cdn.jsdelivr.net/gh/smart289/juwp_shuati-and-richang@main/apk/shuati-standalone-1.0.10.apk",
                         "fallbacks":  [
-                                          "https://gcore.jsdelivr.net/gh/smart289/juwp_shuati-and-richang@main/apk/shuati-standalone-1.0.9.apk",
-                                          "https://testingcf.jsdelivr.net/gh/smart289/juwp_shuati-and-richang@main/apk/shuati-standalone-1.0.9.apk",
-                                          "https://fastly.jsdelivr.net/gh/smart289/juwp_shuati-and-richang@main/apk/shuati-standalone-1.0.9.apk",
-                                          "https://quantil.jsdelivr.net/gh/smart289/juwp_shuati-and-richang@main/apk/shuati-standalone-1.0.9.apk",
-                                          "https://gh-proxy.com/https://raw.githubusercontent.com/smart289/juwp_shuati-and-richang/main/apk/shuati-standalone-1.0.9.apk"
+                                          "https://gcore.jsdelivr.net/gh/smart289/juwp_shuati-and-richang@main/apk/shuati-standalone-1.0.10.apk",
+                                          "https://testingcf.jsdelivr.net/gh/smart289/juwp_shuati-and-richang@main/apk/shuati-standalone-1.0.10.apk",
+                                          "https://fastly.jsdelivr.net/gh/smart289/juwp_shuati-and-richang@main/apk/shuati-standalone-1.0.10.apk",
+                                          "https://quantil.jsdelivr.net/gh/smart289/juwp_shuati-and-richang@main/apk/shuati-standalone-1.0.10.apk",
+                                          "https://gh-proxy.com/https://raw.githubusercontent.com/smart289/juwp_shuati-and-richang/main/apk/shuati-standalone-1.0.10.apk"
                                       ]
                     }
                 ]
